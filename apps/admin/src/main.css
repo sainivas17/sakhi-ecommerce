@@ -1,0 +1,5 @@
+@import 'tailwindcss';
+@import '@sakhi/config/tailwind/tokens.css';
+
+/* Shared components ship as source; let Tailwind see their classes. */
+@source '../../../packages/ui/src';

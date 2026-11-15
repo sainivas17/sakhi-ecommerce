@@ -1,0 +1,21 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply-chain policy (STANDARDS §3.17)
+# Reject versions published less than 7 days ago (minutes).
+minimumReleaseAge: 10080
+# Fail if a version has weaker provenance than earlier ones of the same package.
+trustPolicy: no-downgrade
+# New dependencies are saved with exact versions.
+saveExact: true
+# Never run dependency lifecycle scripts. pnpm 12 reads this from here, not from .npmrc.
+ignoreScripts: true
+engineStrict: true
+# Dependency build scripts are denied unless listed here (pnpm 11+ replacement for onlyBuiltDependencies).
+allowBuilds: {}
+# Exact-version exceptions to trustPolicy, each with a reason.
+trustPolicyExclude:
+  # Required by @types/node@22; published by the undici maintainer before the
+  # project moved to GitHub trusted publishing, so it carries no provenance.
+  - undici-types@6.21.0

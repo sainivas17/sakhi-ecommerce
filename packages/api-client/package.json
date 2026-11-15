@@ -1,0 +1,13 @@
+{
+  "name": "@sakhi/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "gen:api": "openapi-typescript http://localhost:8080/v3/api-docs --output src/schema.gen.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

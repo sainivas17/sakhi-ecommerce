@@ -1,0 +1,25 @@
+/* Design tokens shared by both apps. Components use these through Tailwind utilities only. */
+@theme {
+  /* Drop Tailwind's default palette so only these tokens compile (STANDARDS §3.15). */
+  --color-*: initial;
+
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-serif: ui-serif, Georgia, serif;
+
+  /* Brand: deep maroon */
+  --color-brand-50: oklch(0.97 0.015 15);
+  --color-brand-100: oklch(0.93 0.035 15);
+  --color-brand-600: oklch(0.5 0.17 20);
+  --color-brand-700: oklch(0.42 0.15 20);
+  --color-brand-800: oklch(0.35 0.12 20);
+
+  /* Accent: zari gold */
+  --color-accent-300: oklch(0.86 0.1 85);
+  --color-accent-500: oklch(0.75 0.14 80);
+
+  /* Neutrals */
+  --color-white: oklch(1 0 0);
+  --color-surface: oklch(0.99 0.005 80);
+  --color-ink: oklch(0.22 0.01 30);
+  --color-ink-muted: oklch(0.45 0.01 30);
+}

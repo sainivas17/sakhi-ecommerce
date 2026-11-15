@@ -30,7 +30,7 @@ Habits that save usage:
 
 ## Phase 0: Foundations
 
-- [ ] **0.1 Monorepo scaffold.** SPEC §4. pnpm workspace with `apps/storefront` (Next.js App Router, TypeScript, Tailwind v4), `apps/admin` (Vite, React, TypeScript, Tailwind v4, TanStack Router and Query), `packages/ui`, `packages/api-client`, `packages/config` (shared tsconfig, ESLint, Prettier, Tailwind tokens). Root scripts from CLAUDE.md.
+- [x] **0.1 Monorepo scaffold.** SPEC §4. pnpm workspace with `apps/storefront` (Next.js App Router, TypeScript, Tailwind v4), `apps/admin` (Vite, React, TypeScript, Tailwind v4, TanStack Router and Query), `packages/ui`, `packages/api-client`, `packages/config` (shared tsconfig, ESLint, Prettier, Tailwind tokens). Root scripts from CLAUDE.md.
   Also set up the frontend enforcement from STANDARDS §3.1 to §3.3, §3.17 and §4: strict tsconfig flags, ESLint rule sets with zero warnings, path aliases, module-boundary and no-barrel rules, banned native dialogs, Prettier, `.npmrc` with `ignore-scripts`, pinned pnpm, pre-commit hook, commitlint, Vitest coverage gate.
   *Done when:* both apps start, share one component from `packages/ui`, `pnpm lint && pnpm typecheck` pass, and a deliberate violation (an `any`, a cross-app import) fails lint.
 - [ ] **0.2 Backend scaffold.** SPEC §4, §7.1, §13. Spring Boot with web, validation, JPA, security, Flyway, actuator, OpenAPI. Package layout from CLAUDE.md. Global Problem Details error handler with `code`. Request id logging. `docker-compose.yml` with Postgres and MinIO. Profiles `local`, `test`, `prod`. Testcontainers base test class.

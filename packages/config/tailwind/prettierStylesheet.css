@@ -1,0 +1,3 @@
+/* Entry stylesheet for prettier-plugin-tailwindcss, so class sorting knows the token utilities. */
+@import 'tailwindcss';
+@import './tokens.css';

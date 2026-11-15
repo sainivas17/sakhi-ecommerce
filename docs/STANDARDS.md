@@ -272,7 +272,8 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 
 ### 3.17 Dependencies and supply chain
 
-- `.npmrc` has `ignore-scripts=true`. Only packages that truly need install scripts are allowlisted (`onlyBuiltDependencies`).
+- Dependency install scripts never run: `pnpm-workspace.yaml` sets `ignoreScripts: true`, and `.npmrc` repeats `ignore-scripts=true` for npm and other tools (pnpm 11+ reads only registry and auth settings from `.npmrc`). Only packages that truly need install scripts are allowlisted, in `allowBuilds` in `pnpm-workspace.yaml` (pnpm 11+ replacement for `onlyBuiltDependencies`).
+- Versions are exact in every `package.json` (no `^` or `~`; `saveExact: true`). `pnpm-workspace.yaml` sets `minimumReleaseAge` (7 days) and `trustPolicy: no-downgrade`. Any `trustPolicyExclude` entry names an exact version and carries a comment with the reason.
 - The pnpm version is pinned exactly (`packageManager`, and in every Dockerfile). Never `@latest`.
 - Lockfile always committed. CI and Docker use `pnpm install --frozen-lockfile`.
 - Before adding a package: check it is maintained and tree-shakeable, and commit `package.json`, lockfile, and allowlist together. Remove unused dependencies.

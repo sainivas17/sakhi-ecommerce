@@ -25,12 +25,17 @@ docker-compose.yml  Postgres + MinIO for local dev
 ## Commands (created in Phase 0; keep this list current)
 
 ```
+nvm use                         # Node 22 (from .nvmrc); pnpm 12 via corepack (`corepack enable`)
+pnpm install                    # install scripts are disabled; see pnpm-workspace.yaml
+pnpm hooks:install              # once per clone: pre-commit (lint-staged) and commit-msg (commitlint)
 docker compose up -d            # Postgres + MinIO
 cd backend && ./mvnw spring-boot:run
 cd backend && ./mvnw verify     # backend tests
 pnpm dev:storefront
 pnpm dev:admin
 pnpm lint && pnpm typecheck && pnpm test
+pnpm build                      # build both apps
+pnpm format                     # Prettier write
 pnpm gen:api                    # regenerate packages/api-client from OpenAPI
 ```
 

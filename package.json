@@ -1,0 +1,41 @@
+{
+  "name": "sakhi-ecommerce",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.17.0+sha512.b8d223ebec04b580a89ed206daa71d1bccb6a1ee1d52efa95cc3b0db75271561df8f0d8e2c43add39c5ec08018af7a8a95108e7090f95a29f88727b7a40fd53d",
+  "engines": {
+    "node": ">=22.18.0",
+    "pnpm": "12.17.0"
+  },
+  "scripts": {
+    "dev:storefront": "pnpm --filter @sakhi/storefront dev",
+    "dev:admin": "pnpm --filter @sakhi/admin dev",
+    "check:barrels": "node packages/config/scripts/checkBarrels.ts apps packages",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "pnpm check:barrels && pnpm format:check && eslint . --max-warnings 0",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "gen:api": "pnpm --filter @sakhi/api-client gen:api",
+    "hooks:install": "husky"
+  },
+  "lint-staged": {
+    "*.{js,mjs,ts,tsx}": [
+      "prettier --write",
+      "eslint --max-warnings 0 --no-warn-ignored"
+    ],
+    "*.{json,css,yaml,yml,html,md}": "prettier --write"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@sakhi/config": "workspace:*",
+    "eslint": "9.39.5",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.0",
+    "prettier": "3.9.10",
+    "prettier-plugin-tailwindcss": "0.8.1",
+    "typescript": "6.0.3"
+  }
+}
