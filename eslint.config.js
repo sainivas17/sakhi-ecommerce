@@ -11,5 +11,7 @@ export default createConfig({
     'packages/api-client/src/schema.gen.ts',
     // Deliberate violations that the lint-rules test asserts on.
     'packages/config/eslint/fixtures/**',
+    // Java backend: has its own checks (./mvnw verify); only build output such as JaCoCo HTML is JS.
+    'backend/**',
   ],
 });

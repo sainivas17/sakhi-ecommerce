@@ -30,7 +30,8 @@ pnpm install                    # install scripts are disabled; see pnpm-workspa
 pnpm hooks:install              # once per clone: pre-commit (lint-staged) and commit-msg (commitlint)
 docker compose up -d            # Postgres + MinIO
 cd backend && ./mvnw spring-boot:run
-cd backend && ./mvnw verify     # backend tests
+cd backend && ./mvnw verify     # backend: Spotless, Error Prone, tests, ArchUnit, JaCoCo gate
+cd backend && ./mvnw spotless:apply  # format Java
 pnpm dev:storefront
 pnpm dev:admin
 pnpm lint && pnpm typecheck && pnpm test

@@ -1,0 +1,7 @@
+# Integration tests. The datasource comes from the Testcontainers Postgres container
+# (AbstractIntegrationTest), so no connection settings are needed here.
+spring:
+  jpa:
+    properties:
+      hibernate:
+        show_sql: false

@@ -1,0 +1,7 @@
+# Local development against `docker compose up -d`. The fallbacks match docker-compose.yml and are
+# throwaway local credentials, not secrets. Override with the variables in the repo root .env.example.
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/sareestore}
+    username: ${DATABASE_USER:sareestore}
+    password: ${DATABASE_PASSWORD:sareestore}

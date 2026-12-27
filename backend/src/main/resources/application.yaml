@@ -1,0 +1,48 @@
+# Shared settings. There is no default profile: set SPRING_PROFILES_ACTIVE (`./mvnw spring-boot:run`
+# uses `local`, see pom.xml). Without one the app fails to start for lack of a datasource, so a
+# deploy can never fall back to local settings. Connection details live in the profile files:
+#   local - Docker Compose defaults (docker-compose.yml), readable logs
+#   test  - Testcontainers supplies the database
+#   prod  - everything from environment variables, JSON logs
+spring:
+  application:
+    name: saree-store
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  autoconfigure:
+    # No username/password login: admin auth is token based (slice 1.2). Without this exclusion
+    # Spring Boot creates a default user and logs its generated password.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  pattern:
+    level: '%5p [%X{requestId:-}]'
+
+# OpenAPI document (source for packages/api-client) and Swagger UI. Turned off in the prod profile.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
