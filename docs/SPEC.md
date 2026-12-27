@@ -21,7 +21,7 @@ A mobile-first catalogue where shoppers discover sarees and signal interest, and
 | # | Assumption | If wrong |
 |---|---|---|
 | A1 | **Confirmed.** A product is one design. It has one or more colours (variants), and each colour has its own photos and its own piece count. A unique saree is one colour with quantity 1. | §5 and §6 change. |
-| A1b | All colours of a product share one price. A colour that sells at a different price is added as a separate product. | Move the price columns to the variant. |
+| A1b | **Confirmed.** Each colour has its own price and sale. The admin form fills in one price for all colours by default. | §5.2 changes. |
 | A2 | A reservation is a request. It holds a piece only after an admin confirms. | Instant holds need OTP verification. |
 | A3 | Backend is Spring Boot + PostgreSQL. | Rest of the spec still applies. |
 | A4 | English only, prices in INR, one physical store, one WhatsApp number. | Add i18n or multi-store fields. |
@@ -63,7 +63,7 @@ Future mobile app ───────────────┘
 
 ### 5.1 Products, colours, and stock
 
-**Product** = one design (name, description, fabric, price). **Variant** = one colour of that design, with its own photos, code, and stock. Every product has at least one variant.
+**Product** = one design (name, description, category, fabric). **Variant** = one colour of that design, with its own photos, code, price, and stock. Every product has at least one variant.
 
 Example: "Kanchipuram Temple Border" has Red (5 pieces), Blue (2), and Green (1). It is one listing with three colour swatches. A different design that also happens to be red is a different product.
 
@@ -83,7 +83,7 @@ Availability is **derived, never stored or set by hand**:
 `visibility` is a separate, stored product field: `DRAFT`, `PUBLISHED`, `ARCHIVED` (admin can move between them).
 
 Rules:
-- Publishing requires: name, code, category, MRP, and at least one active variant. Every active variant needs a colour and at least one image with alt text. Quantity may be 0.
+- Publishing requires: name, code, category, and at least one active variant. Every active variant needs a colour, an MRP, and at least one image with alt text. Quantity may be 0.
 - Product `code` (for example `SR-0142`) is auto-generated from a sequence, editable until first publish, then immutable. Unique.
 - Variant `code` is the product code plus the colour (for example `SR-0142-RED`). It is what staff and customers quote on WhatsApp. Unique, immutable after first publish.
 - A product has at most one variant per colour. More pieces of the same colour means a higher quantity, not another variant.
@@ -98,10 +98,12 @@ Rules:
 
 ### 5.2 Pricing
 
-- `mrp_paise` is required. `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at` are optional.
+- Prices live on the variant, so each colour can cost a different amount or have its own sale: `mrp_paise` (required), `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at` (optional).
 - A sale is active when `sale_price_paise` is set, is lower than MRP, and now is inside the window (open-ended if a bound is null).
-- Price and sale belong to the product and apply to all its colours.
-- `effectivePricePaise` and `discountPercent` are computed by the backend and returned in DTOs. Frontends never compute them.
+- `effectivePricePaise` and `discountPercent` are computed per variant by the backend and returned in DTOs. Frontends never compute them.
+- **Product price range:** `minPricePaise` and `maxPricePaise` are the lowest and highest effective prices across active variants that are not `SOLD_OUT` (across all active variants when everything is sold out).
+- **Listing filters:** a product matches when at least one active variant satisfies the colour, price, and on-sale filters together. Two different colours cannot each satisfy half of them. Price sorting uses the lowest effective price among the matching variants.
+- **Same price for all colours** is the common case. The admin form has a "Same price for all colours" switch, on by default, which writes the same values to every variant. A new colour starts with the price of the first colour.
 
 ### 5.3 Reservation state machine
 
@@ -159,19 +161,19 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 **product** (one design)
 - `code` (unique), `slug` (unique), `name`, `description`
 - `category_id` FK term (required to publish), `fabric_id` FK term (optional)
-- `mrp_paise`, `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at`
 - `length_meters numeric(4,2)`, `has_blouse_piece boolean`, `care_instructions`
 - `visibility`, `is_featured`, `published_at`, `sold_out_at`
 - `internal_notes` (never public), `version` (optimistic lock)
-- Indexes: (`visibility`, `published_at desc`), `category_id`, `mrp_paise`; trigram or full-text index on `name` + `code` for search.
+- Indexes: (`visibility`, `published_at desc`), `category_id`; trigram or full-text index on `name` + `code` for search.
 
 **product_variant** (one colour of a design)
 - `product_id` FK, `colour_id` FK term, `code` (unique)
+- `mrp_paise` (not null, check `> 0`), `sale_price_paise` (check: null, or `> 0` and below `mrp_paise`), `sale_label`, `sale_starts_at`, `sale_ends_at`
 - `stock_on_hand int not null default 0`, `stock_reserved int not null default 0`
 - `is_active`, `sort_order`, `version` (optimistic lock for ordinary edits)
 - Unique on (`product_id`, `colour_id`).
 - Check: `stock_reserved >= 0 and stock_reserved <= stock_on_hand`.
-- Index: `colour_id`.
+- Indexes: `colour_id`, `mrp_paise`.
 
 **product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both. Colours come from variants, not from here.
 
@@ -227,9 +229,9 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 | POST | `/reservations/{publicToken}/cancel` | Shopper cancels a `PENDING` or `CONFIRMED` reservation |
 | POST | `/events` | Body `{visitorId, events: [{type, productId?, variantId?, occurredAt, path?, referrer?, utmSource?}]}`, max 20. Returns 202 |
 
-Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `mrpPaise`, `effectivePricePaise`, `discountPercent`, `saleLabel`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, primaryImage {url, width, height, alt}}`.
-`displayVariant` is the variant matching the colour filter, otherwise the first available variant by `sort_order`, otherwise the first.
-Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colour {slug, name, hex}, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
+Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `minPricePaise`, `maxPricePaise`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, mrpPaise, effectivePricePaise, discountPercent, saleLabel, primaryImage {url, width, height, alt}}`.
+`displayVariant` is a variant matching the active colour, price, and on-sale filters (available first, then `sort_order`). With no such filter it is the first available variant by `sort_order`, or the first variant when none is available.
+Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colour {slug, name, hex}, mrpPaise, effectivePricePaise, discountPercent, saleLabel, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
 
 ### 7.3 Admin endpoints (`/api/v1/admin`, Bearer token)
 
@@ -247,7 +249,8 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 - `POST /products/{id}/publish`, `/unpublish`, `/archive`
 
 **Colours and stock**
-- `POST /products/{id}/variants` `{colourId, initialQuantity}`, `PUT /variants/{variantId}` `{isActive, version}` (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
+- `POST /products/{id}/variants` `{colourId, initialQuantity, mrpPaise, salePricePaise?, saleLabel?, saleStartsAt?, saleEndsAt?}`, `PUT /variants/{variantId}` (price and sale fields, `isActive`, `version`) (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
+- `PUT /products/{id}/pricing` (price and sale fields; writes the same values to every variant in one transaction)
 - `DELETE /variants/{variantId}` (only when it has no reservations, sales, or events)
 - `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?}`
 - `POST /variants/{variantId}/mark-sold` `{quantity, channel, unitPricePaise?}`
@@ -299,8 +302,8 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 
 ### 8.2 Behaviour
 
-- **Product card:** portrait image (3:4), name, price (MRP struck through when on sale), badge (`Reserved`, `Sold out`, or sale label), colour swatches when there is more than one colour, heart button. The heart saves the displayed colour.
-- **Colour picker (detail page):** swatches with the colour name. Choosing one switches the gallery, code, availability, and actions, and sets `?colour=<slug>` in the URL so a shared link opens on that colour. A reserved or sold-out colour stays selectable and is labelled in text, not by colour alone. An unknown or missing `colour` falls back to the display variant.
+- **Product card:** portrait image (3:4), name, price of the displayed colour (MRP struck through when on sale; "From ₹X" with `minPricePaise` when colours differ in price and no filter is active), badge (`Reserved`, `Sold out`, or sale label), colour swatches when there is more than one colour, heart button. The heart saves the displayed colour.
+- **Colour picker (detail page):** swatches with the colour name. Choosing one switches the gallery, code, price, availability, and actions, and sets `?colour=<slug>` in the URL so a shared link opens on that colour. A reserved or sold-out colour stays selectable and is labelled in text, not by colour alone. An unknown or missing `colour` falls back to the display variant.
 - **Detail actions:** Wishlist, Share, "I'm interested on WhatsApp", Reserve. All act on the selected colour. When that colour is `RESERVED`: no Reserve button. When it is `SOLD_OUT`: no Reserve or WhatsApp button; suggest the other available colours, then similar sarees.
 - **Wishlist:** list of variant ids in `localStorage` (small Zustand store with persist). Hydrated through `POST /products/lookup`. Items that are no longer published are dropped quietly.
 - **Share:** Web Share API where available; otherwise copy link plus a WhatsApp share link.
@@ -314,7 +317,7 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 ### 8.3 SEO and link previews
 
 - `generateMetadata` on the detail page: title, description, canonical URL, Open Graph and Twitter tags using the primary image, name, and price. When `?colour=` is present, the preview uses that colour's image; the canonical URL never includes it.
-- JSON-LD `Product` with `offers` (price, INR, availability).
+- JSON-LD `Product` with one `offers` entry per colour (price, INR, availability).
 - Keep the Open Graph image small in file size, and test previews on a real phone in WhatsApp before launch.
 - Sitemap built from `/products/sitemap`.
 
@@ -331,7 +334,7 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 | `/login` | Email and password |
 | `/` | Dashboard: new requests, holds expiring today, counts by availability, top sarees this week |
 | `/products` | Table with search by name or code, filters, quick status |
-| `/products/new`, `/products/$id` | Form: details, taxonomy, pricing and sale, publish controls. Colours section: add a colour, set its quantity, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text) |
+| `/products/new`, `/products/$id` | Form: details, taxonomy, publish controls. Pricing: "Same price for all colours" switch, on by default. Colours section: add a colour, set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text) |
 | `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, free pieces, and waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
 | `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
 | `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
@@ -420,7 +423,7 @@ Later:
 - **Payments and orders:** prices are already in paise; a reservation can grow into an order. Rules to follow when this is built: order totals and discounts are computed on the server only, never trusted from the client; payment webhooks are verified by signature; stock changes and order creation happen in one database transaction; coupon usage is recorded in that same transaction.
 - **Coupons and discount rules:** codes with percent or flat value, minimum order, date window, usage limits. Non-stackable by default.
 - **Customer accounts:** `visitor_id` and the local wishlist can merge into an account at first login. Order history and saved addresses follow.
-- **More variant options:** price per colour, or a second option such as blouse type.
+- **More variant options:** a second option such as blouse type.
 - **Shopper quantity:** let shoppers request more than one piece (the column already exists).
 - **Reviews** on sold sarees or the store.
 - **Category hierarchy:** a parent on `term` for sub-categories.

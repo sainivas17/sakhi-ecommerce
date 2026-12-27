@@ -107,4 +107,4 @@ Habits that save usage:
 
 ## After v1
 
-See SPEC §15. Likely first: new-reservation alerts, home page banners, bulk product import. Later: payments and orders, coupons, customer accounts, price per colour, reviews, mobile app, WhatsApp automation, languages.
+See SPEC §15. Likely first: new-reservation alerts, home page banners, bulk product import. Later: payments and orders, coupons, customer accounts, reviews, mobile app, WhatsApp automation, languages.
