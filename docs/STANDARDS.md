@@ -28,7 +28,7 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 
 - Formatting by Spotless (google-java-format). The build fails on unformatted code.
 - Constructor injection only. All injected fields are `final`. No field `@Autowired`.
-- No Lombok. DTOs are records. Entities have explicit accessors and no public setters for state that has rules (use intent methods such as `markSold(...)`).
+- No Lombok. DTOs are records. Entities have explicit accessors and no public setters for state that has rules (use intent methods such as `reservePieces(...)`).
 - Methods stay short and do one thing. No boolean flag parameters that switch behaviour; write two methods.
 - Never return `null` collections. `Optional` is for return values only, never for fields or parameters.
 - No magic numbers or strings. Use constants, enums, or typed configuration.
@@ -48,6 +48,7 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 
 - `@Transactional` on service methods only. Queries use `readOnly = true`.
 - No network calls (object storage, webhooks, email) inside a database transaction. Publish an event and handle it after commit.
+- The one event handled inside the transaction is "variant sold out": `reservation` cancels the pending requests synchronously, so stock and reservations commit together (SPEC §5.3).
 - Stock counters (`stock_on_hand`, `stock_reserved`) change only through `InventoryService`, which locks the variant row in the same transaction. No other code writes them.
 - Reservation status changes only through the reservation state machine service, which calls `InventoryService` for any stock change.
 - Availability is derived from the stock counters, never stored or set.
@@ -72,13 +73,13 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 ### 2.7 Logging
 
 - SLF4J with parameterised messages. Structured JSON in production, with a request id.
-- `ERROR` for failures needing attention, `WARN` for handled problems, `INFO` for business events (reservation confirmed, product sold), `DEBUG` for diagnostics.
+- `ERROR` for failures needing attention, `WARN` for handled problems, `INFO` for business events (reservation confirmed, piece sold), `DEBUG` for diagnostics.
 - Phone numbers are masked. Tokens and passwords are never logged.
 
 ### 2.8 Tests
 
 - Unit tests for domain logic; integration tests with Testcontainers Postgres. No H2.
-- Test names describe behaviour: `confirm_whenProductAlreadyReserved_returnsConflict`.
+- Test names describe behaviour: `confirm_whenNoFreePieces_returnsInsufficientStock`.
 - Arrange, act, assert. One behaviour per test. No `Thread.sleep`; use the controllable clock.
 - JaCoCo gate: at least 80% line coverage on `domain` packages. Every reservation transition, valid and invalid, has a test.
 
@@ -218,7 +219,7 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 - **Never block silently.** Save is never disabled for a validation reason; it is disabled only while the mutation is in flight. On a failed submit, show the field errors, move focus to the first invalid field, and toast if that field is off screen.
 - After `trigger()`, read errors with `getFieldState(name)`, not the `errors` render snapshot.
 - Every input has a visible `<label htmlFor>`; errors link with `aria-describedby`.
-- **Pickers:** a catalogue that can grow without bound (products in the manual reservation form) uses an async paginated select with backend search. Never bulk-fetch `size: N` into static options. Static selects are for small bounded lists (taxonomy terms, enums).
+- **Pickers:** a catalogue that can grow without bound (products and their colours in the manual reservation form) uses an async paginated select with backend search. Never bulk-fetch `size: N` into static options. Static selects are for small bounded lists (taxonomy terms, enums).
 
 ### 3.12 Tables, URL state, routing (admin)
 
@@ -255,7 +256,7 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 ### 3.15 Styling and icons
 
 - Tailwind utilities with tokens from `packages/config`. No raw hex colours, no arbitrary spacing values.
-- No inline `style={{…}}`, except for truly dynamic values (position, progress width).
+- No inline `style={{…}}`, except for truly dynamic values (position, progress width, a colour swatch from `colour_hex`).
 - Mobile-first: base styles target phones; larger screens add breakpoints.
 - Spacing between fields comes from the container's `gap`, not margins on fields.
 - Repeated class groups become a component, not a copied string.
