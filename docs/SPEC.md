@@ -20,11 +20,12 @@ A mobile-first catalogue where shoppers discover sarees and signal interest, and
 
 | # | Assumption | If wrong |
 |---|---|---|
-| A1 | Each saree is a unique piece (quantity 1). | Add stock quantities; §5 and §6 change. |
-| A2 | A reservation is a request. It holds the saree only after an admin confirms. | Instant holds need OTP verification. |
+| A1 | **Confirmed.** A product is one design. It has one or more colours (variants), and each colour has its own photos and its own piece count. A unique saree is one colour with quantity 1. | §5 and §6 change. |
+| A1b | All colours of a product share one price. A colour that sells at a different price is added as a separate product. | Move the price columns to the variant. |
+| A2 | A reservation is a request. It holds a piece only after an admin confirms. | Instant holds need OTP verification. |
 | A3 | Backend is Spring Boot + PostgreSQL. | Rest of the spec still applies. |
 | A4 | English only, prices in INR, one physical store, one WhatsApp number. | Add i18n or multi-store fields. |
-| A5 | Sold sarees stay visible with a "Sold" badge for 7 days, then drop out of listings. Their links keep working. | Change the `sold_visible_days` setting. |
+| A5 | Sold-out sarees stay visible with a "Sold out" badge for 7 days, then drop out of listings. Their links keep working. | Change the `sold_visible_days` setting. |
 
 ## 3. Users and key flows
 
@@ -36,9 +37,9 @@ A mobile-first catalogue where shoppers discover sarees and signal interest, and
 5. Or taps "Reserve": enters name and phone, gets a reference, sees status on "My reservations".
 
 **Admin (login)**
-1. Adds a saree with photos, details, price; publishes it.
+1. Adds a saree with details and price, then its colours with photos and piece counts; publishes it.
 2. Sees new reservation requests, calls or messages the customer, then confirms, cancels, or completes.
-3. In the shop, opens the in-store view to see what is available right now, and marks a saree sold or reserved for a walk-in customer.
+3. In the shop, opens the in-store view to see what is available right now, and marks a piece sold or reserved for a walk-in customer.
 4. Checks analytics: most viewed, most wishlisted, most asked about, what is not moving.
 
 ## 4. Architecture
@@ -60,53 +61,83 @@ Future mobile app ───────────────┘
 
 ## 5. Domain rules
 
-### 5.1 Product
+### 5.1 Products, colours, and stock
 
-Two independent fields:
+**Product** = one design (name, description, fabric, price). **Variant** = one colour of that design, with its own photos, code, and stock. Every product has at least one variant.
 
-- `visibility`: `DRAFT` → `PUBLISHED` → `ARCHIVED` (admin can move between them).
-- `availability`: `AVAILABLE`, `RESERVED`, `SOLD`.
+Example: "Kanchipuram Temple Border" has Red (5 pieces), Blue (2), and Green (1). It is one listing with three colour swatches. A different design that also happens to be red is a different product.
+
+Stock lives on the variant as two counters:
+- `stock_on_hand`: pieces physically in the shop.
+- `stock_reserved`: pieces held by `CONFIRMED` reservations.
+- Free pieces = `stock_on_hand - stock_reserved`. Always `0 <= stock_reserved <= stock_on_hand`, enforced by a database check.
+
+Availability is **derived, never stored or set by hand**:
+
+| | Variant | Product (across its active variants) |
+|---|---|---|
+| `AVAILABLE` | at least one free piece | any variant is `AVAILABLE` |
+| `RESERVED` | pieces on hand, but all are held | none available, at least one `RESERVED` |
+| `SOLD_OUT` | `stock_on_hand = 0` | all variants are `SOLD_OUT` |
+
+`visibility` is a separate, stored product field: `DRAFT`, `PUBLISHED`, `ARCHIVED` (admin can move between them).
 
 Rules:
-- Publishing requires: name, code, category, MRP, and at least one image with alt text.
-- `code` (for example `SR-0142`) is what staff and customers quote on WhatsApp. Auto-generated from a sequence, editable until first publish, then immutable. Unique.
+- Publishing requires: name, code, category, MRP, and at least one active variant. Every active variant needs a colour and at least one image with alt text. Quantity may be 0.
+- Product `code` (for example `SR-0142`) is auto-generated from a sequence, editable until first publish, then immutable. Unique.
+- Variant `code` is the product code plus the colour (for example `SR-0142-RED`). It is what staff and customers quote on WhatsApp. Unique, immutable after first publish.
+- A product has at most one variant per colour. More pieces of the same colour means a higher quantity, not another variant.
+- A multi-colour saree uses a single colour term such as "Red and gold".
 - `slug` is generated from name + code, unique, immutable after first publish.
-- Never hard-delete a product that has reservations or events. Archive instead.
-- Public API returns only `PUBLISHED` products. A `SOLD` product leaves listings after `sold_visible_days`, but its detail URL still returns 200 with a "Sold" state and similar sarees. `DRAFT` and `ARCHIVED` return 404.
+- **Stock counters change only through `InventoryService`** (§5.3), which locks the variant row. An ordinary product or variant edit never touches them.
+- Admin stock adjustments carry a signed `delta` and a `reason` (`NEW_STOCK`, `COUNT_CORRECTION`, `DAMAGED`, `RETURNED`). An adjustment that would take `stock_on_hand` below `stock_reserved` is rejected. Every adjustment is audit-logged.
+- When a product becomes `SOLD_OUT`, set `sold_out_at`; clear it when stock returns.
+- Never hard-delete a product or variant that has reservations, sales, or events. Archive the product or deactivate the variant. A variant with reserved pieces cannot be deactivated.
+- Public API returns only `PUBLISHED` products and their active variants. A `SOLD_OUT` product leaves listings after `sold_visible_days`, but its detail URL still returns 200 with a "Sold out" state and similar sarees. `DRAFT` and `ARCHIVED` return 404.
+- The public API never exposes piece counts, only availability.
 
 ### 5.2 Pricing
 
 - `mrp_paise` is required. `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at` are optional.
 - A sale is active when `sale_price_paise` is set, is lower than MRP, and now is inside the window (open-ended if a bound is null).
+- Price and sale belong to the product and apply to all its colours.
 - `effectivePricePaise` and `discountPercent` are computed by the backend and returned in DTOs. Frontends never compute them.
 
 ### 5.3 Reservation state machine
 
-Statuses: `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `EXPIRED`.
+A reservation is for one variant (one colour) and a `quantity`. Shoppers always request 1 piece in v1; an admin can enter more for a manual reservation.
 
-| From | To | Who | Effect on product |
+Statuses: `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `EXPIRED`. In the table, `q` is the reservation's quantity.
+
+| From | To | Who | Effect on the variant's stock |
 |---|---|---|---|
-| (none) | `PENDING` | Shopper | None. Product stays `AVAILABLE`. |
-| (none) | `CONFIRMED` | Admin (manual entry for WhatsApp, phone, walk-in) | `AVAILABLE` → `RESERVED` |
-| `PENDING` | `CONFIRMED` | Admin | `AVAILABLE` → `RESERVED`; sets `hold_expires_at` |
+| (none) | `PENDING` | Shopper | None |
+| (none) | `CONFIRMED` | Admin (manual entry for WhatsApp, phone, walk-in) | `stock_reserved + q`; sets `hold_expires_at` |
+| `PENDING` | `CONFIRMED` | Admin | `stock_reserved + q`; sets `hold_expires_at` |
 | `PENDING` | `CANCELLED` | Admin or shopper | None |
 | `PENDING` | `EXPIRED` | Job, after `pending_expiry_hours` | None |
-| `CONFIRMED` | `COMPLETED` | Admin | `RESERVED` → `SOLD`; records sale |
-| `CONFIRMED` | `CANCELLED` | Admin or shopper | `RESERVED` → `AVAILABLE` |
-| `CONFIRMED` | `EXPIRED` | Job, at `hold_expires_at` | `RESERVED` → `AVAILABLE` |
+| `CONFIRMED` | `COMPLETED` | Admin | `stock_reserved - q` and `stock_on_hand - q`; creates a `sale` |
+| `CONFIRMED` | `CANCELLED` | Admin or shopper | `stock_reserved - q` |
+| `CONFIRMED` | `EXPIRED` | Job, at `hold_expires_at` | `stock_reserved - q` |
+
+Example: Red has 5 pieces. One reservation is confirmed, so 4 are free and the site still shows "Available". After five are confirmed it shows "Reserved". After all five are completed it shows "Sold out".
 
 More rules:
-- A shopper can request only when the product is `PUBLISHED` and `AVAILABLE`. When it is `RESERVED`, the storefront shows "Reserved" and offers the WhatsApp button only.
-- Several `PENDING` requests can exist for one product (a waitlist). Only one `CONFIRMED` reservation can exist per product. Enforce with a partial unique index and by locking the product row (`SELECT ... FOR UPDATE`) in every transition.
+- Every transition that changes stock locks the variant row first (`SELECT ... FOR UPDATE`), then checks and updates the counters in the same transaction.
+- Confirming needs at least `q` free pieces, otherwise 409 `INSUFFICIENT_STOCK`.
+- A shopper can request only when the product is `PUBLISHED` and the variant is active and `AVAILABLE`. When the variant is `RESERVED`, the storefront shows "Reserved" for that colour and offers the WhatsApp button only.
+- More `PENDING` requests than free pieces can exist for a variant (a waitlist). The admin chooses which to confirm.
 - Admin can extend a `CONFIRMED` hold (new `hold_expires_at`).
-- When a product becomes `SOLD` by any path, all its `PENDING` reservations become `CANCELLED` with reason `PRODUCT_SOLD`.
-- Admin "mark sold" directly (walk-in or WhatsApp sale) is allowed only from `AVAILABLE`. If the product is `RESERVED`, the admin must complete or cancel that reservation first.
-- Admin "undo sold" returns the product to `AVAILABLE` and is audit-logged.
+- When a variant's `stock_on_hand` reaches 0 by any path, all its `PENDING` reservations become `CANCELLED` with reason `VARIANT_SOLD_OUT`, in the same transaction.
+- Admin "mark sold" (walk-in or WhatsApp sale without a reservation) takes a quantity and uses free pieces only. It reduces `stock_on_hand` and creates a `sale`. Held pieces must be completed or cancelled through their reservation.
+- Admin "undo sale" voids the `sale` and adds its pieces back to `stock_on_hand`. A linked reservation stays `COMPLETED`. A sale can be voided once.
 - Invalid transitions return 409 with a stable error code.
-- Every transition writes an audit log row.
+- Every transition, sale, and void writes an audit log row.
+
+Ownership: `InventoryService` (in `product`) owns the variant lock and the counters. The reservation state machine calls it and never writes counters itself. When a variant sells out, `InventoryService` publishes an event that `reservation` handles synchronously inside the same transaction, so the two features do not depend on each other in a circle.
 
 Anti-abuse (there is no login or payment):
-- One active (`PENDING` or `CONFIRMED`) reservation per phone per product. A repeat request returns the existing one.
+- One active (`PENDING` or `CONFIRMED`) reservation per phone per variant. A repeat request returns the existing one.
 - At most `max_active_reservations_per_phone` (default 3) active reservations per phone.
 - Rate limit by IP (§11). Hidden honeypot field in the form.
 - Phone numbers are normalised to E.164 (default region IN) and validated.
@@ -125,33 +156,45 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 
 **term** (admin-managed filter values): `type` (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`), `name`, `slug`, `sort_order`, `is_active`, `colour_hex` (only for `COLOUR`). Unique on (`type`, `slug`).
 
-**product**
+**product** (one design)
 - `code` (unique), `slug` (unique), `name`, `description`
 - `category_id` FK term (required to publish), `fabric_id` FK term (optional)
 - `mrp_paise`, `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at`
 - `length_meters numeric(4,2)`, `has_blouse_piece boolean`, `care_instructions`
-- `visibility`, `availability`, `is_featured`
-- `published_at`, `sold_at`, `sold_price_paise`, `sold_channel` (`ONLINE_RESERVATION`, `WHATSAPP`, `WALK_IN`, `OTHER`)
+- `visibility`, `is_featured`, `published_at`, `sold_out_at`
 - `internal_notes` (never public), `version` (optimistic lock)
-- Indexes: (`visibility`, `availability`, `published_at desc`), `category_id`, `mrp_paise`; trigram or full-text index on `name` + `code` for search.
+- Indexes: (`visibility`, `published_at desc`), `category_id`, `mrp_paise`; trigram or full-text index on `name` + `code` for search.
 
-**product_term**: `product_id`, `term_id` (colours and occasions; many-to-many). Primary key on both.
+**product_variant** (one colour of a design)
+- `product_id` FK, `colour_id` FK term, `code` (unique)
+- `stock_on_hand int not null default 0`, `stock_reserved int not null default 0`
+- `is_active`, `sort_order`, `version` (optimistic lock for ordinary edits)
+- Unique on (`product_id`, `colour_id`).
+- Check: `stock_reserved >= 0 and stock_reserved <= stock_on_hand`.
+- Index: `colour_id`.
 
-**product_image**: `product_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per product (partial unique index).
+**product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both. Colours come from variants, not from here.
+
+**product_image**: `variant_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index).
 
 **reservation**
 - `reference` (unique, 6 characters, human-friendly, no ambiguous letters)
 - `public_token uuid` (unique, unguessable; lets the shopper view or cancel without login)
-- `product_id` FK, `customer_name`, `customer_phone` (E.164), `customer_note`
+- `variant_id` FK, `quantity int not null default 1` (check `> 0`), `customer_name`, `customer_phone` (E.164), `customer_note`
 - `status`, `source` (`ONLINE`, `WHATSAPP`, `PHONE`, `WALK_IN`)
 - `hold_expires_at`, `pending_expires_at`
 - `confirmed_at`, `completed_at`, `cancelled_at`, `cancel_reason`, `cancelled_by` (`ADMIN`, `CUSTOMER`, `SYSTEM`)
 - `handled_by_admin_id` FK, `admin_notes`
-- Partial unique index on `product_id` where `status = 'CONFIRMED'`.
-- Partial unique index on (`product_id`, `customer_phone`) where `status in ('PENDING','CONFIRMED')`.
-- Indexes: (`status`, `created_at desc`), `customer_phone`.
+- Partial unique index on (`variant_id`, `customer_phone`) where `status in ('PENDING','CONFIRMED')`.
+- Indexes: (`status`, `created_at desc`), (`variant_id`, `status`), `customer_phone`.
 
-**event** (analytics, append-only): `id bigserial`, `type`, `product_id` (nullable), `visitor_id uuid`, `occurred_at`, `received_at`, `path`, `referrer_host`, `utm_source`, `device` (`MOBILE`, `TABLET`, `DESKTOP`). Indexes: (`product_id`, `occurred_at`), (`type`, `occurred_at`). No IP addresses stored.
+**sale** (one row per sale; the source for sales analytics)
+- `variant_id` FK, `reservation_id` FK (nullable, unique), `quantity` (check `> 0`), `unit_price_paise`
+- `channel` (`ONLINE_RESERVATION`, `WHATSAPP`, `PHONE`, `WALK_IN`, `OTHER`), `sold_at`, `recorded_by_admin_id` FK
+- `voided_at`, `voided_by_admin_id` FK, `void_reason`
+- Indexes: `sold_at`, `variant_id`.
+
+**event** (analytics, append-only): `id bigserial`, `type`, `product_id` (nullable), `variant_id` (nullable), `visitor_id uuid`, `occurred_at`, `received_at`, `path`, `referrer_host`, `utm_source`, `device` (`MOBILE`, `TABLET`, `DESKTOP`). Indexes: (`product_id`, `occurred_at`), (`type`, `occurred_at`). No IP addresses stored.
 
 **store_settings** (single row): `store_name`, `whatsapp_number` (E.164), `contact_phone`, `address`, `hold_hours` (default 48), `pending_expiry_hours` (default 72), `sold_visible_days` (default 7), `max_active_reservations_per_phone` (default 3).
 
@@ -164,9 +207,9 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 ### 7.1 Conventions
 
 - **Errors:** RFC 9457 Problem Details plus `code` (stable, upper snake case) and, for validation, `errors: [{field, message}]`.
-  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `CONFLICT`.
+  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `CONFLICT`.
 - **Pagination:** `?page=0&size=24` (max size 60). Response `{items, page, size, totalItems, totalPages}`.
-- **Public DTOs never contain:** phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
+- **Public DTOs never contain:** piece counts, phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
 
 ### 7.2 Public endpoints (no auth)
 
@@ -174,18 +217,19 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 |---|---|---|
 | GET | `/store` | Store name, WhatsApp number, contact details |
 | GET | `/taxonomy` | Active terms grouped by type |
-| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q`. Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated |
+| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q`. Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching colour |
 | GET | `/products/{slug}` | Full detail |
 | GET | `/products/{slug}/similar` | Up to 8, same category, nearest price, available first |
-| POST | `/products/lookup` | Body `{ids: []}`, max 50. Hydrates the wishlist; skips unpublished ids |
+| POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist; skips unpublished or inactive ones |
 | GET | `/products/sitemap` | Slugs and `updatedAt` for the sitemap |
-| POST | `/reservations` | Body `{productId, name, phone, note?}`. Returns `{reference, publicToken, status, pendingExpiresAt, product}` |
+| POST | `/reservations` | Body `{variantId, name, phone, note?}`. Returns `{reference, publicToken, status, pendingExpiresAt, product, variant}` |
 | GET | `/reservations/{publicToken}` | Status view. No phone echoed back |
 | POST | `/reservations/{publicToken}/cancel` | Shopper cancels a `PENDING` or `CONFIRMED` reservation |
-| POST | `/events` | Body `{visitorId, events: [{type, productId?, occurredAt, path?, referrer?, utmSource?}]}`, max 20. Returns 202 |
+| POST | `/events` | Body `{visitorId, events: [{type, productId?, variantId?, occurredAt, path?, referrer?, utmSource?}]}`, max 20. Returns 202 |
 
-Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `mrpPaise`, `effectivePricePaise`, `discountPercent`, `saleLabel`, `availability`, `primaryImage {url, width, height, alt}`.
-Product detail adds: `description`, `fabric`, `colours`, `occasions`, `images[]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
+Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `mrpPaise`, `effectivePricePaise`, `discountPercent`, `saleLabel`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, primaryImage {url, width, height, alt}}`.
+`displayVariant` is the variant matching the colour filter, otherwise the first available variant by `sort_order`, otherwise the first.
+Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colour {slug, name, hex}, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
 
 ### 7.3 Admin endpoints (`/api/v1/admin`, Bearer token)
 
@@ -201,32 +245,38 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 - `GET /products` (all visibilities; filters: `visibility`, `availability`, `category`, `q` by name or code; paginated)
 - `POST /products`, `GET /products/{id}`, `PUT /products/{id}` (sends `version`)
 - `POST /products/{id}/publish`, `/unpublish`, `/archive`
-- `POST /products/{id}/mark-sold` `{channel, soldPricePaise?}`
-- `POST /products/{id}/undo-sold`
+
+**Colours and stock**
+- `POST /products/{id}/variants` `{colourId, initialQuantity}`, `PUT /variants/{variantId}` `{isActive, version}` (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
+- `DELETE /variants/{variantId}` (only when it has no reservations, sales, or events)
+- `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?}`
+- `POST /variants/{variantId}/mark-sold` `{quantity, channel, unitPricePaise?}`
+- `GET /sales` (filters: date range, `productId`, `channel`; paginated), `POST /sales/{id}/void` `{reason}`
+- Admin DTOs include `stockOnHand`, `stockReserved`, and `stockFree`.
 
 **Images**
-- `POST /products/{id}/images/upload-url` `{contentType, bytes}` → `{uploadUrl, storageKey, expiresAt}`
-- `POST /products/{id}/images` `{storageKey, altText}` → backend checks the object exists, type, size, reads dimensions
-- `PATCH /products/{id}/images/{imageId}` `{altText?, isPrimary?}`
-- `PUT /products/{id}/images/order` `{imageIds: []}`
-- `DELETE /products/{id}/images/{imageId}`
-- Limits: JPEG, PNG, WebP; 8 MB each; 8 images per product.
+- `POST /variants/{variantId}/images/upload-url` `{contentType, bytes}` → `{uploadUrl, storageKey, expiresAt}`
+- `POST /variants/{variantId}/images` `{storageKey, altText}` → backend checks the object exists, type, size, reads dimensions
+- `PATCH /variants/{variantId}/images/{imageId}` `{altText?, isPrimary?}`
+- `PUT /variants/{variantId}/images/order` `{imageIds: []}`
+- `DELETE /variants/{variantId}/images/{imageId}`
+- Limits: JPEG, PNG, WebP; 8 MB each; 8 images per colour.
 
 **Taxonomy:** `GET/POST /terms`, `PUT /terms/{id}`, `DELETE /terms/{id}` (blocked if in use; deactivate instead).
 
 **Reservations**
-- `GET /reservations` (filters: `status`, `productId`, `phone`, `source`, date range; paginated; includes waitlist count per product)
+- `GET /reservations` (filters: `status`, `productId`, `variantId`, `phone`, `source`, date range; paginated; includes free pieces and waitlist count for the variant)
 - `GET /reservations/{id}`
-- `POST /reservations` (manual; creates `CONFIRMED`)
-- `POST /reservations/{id}/confirm` `{holdHours?}`, `/cancel` `{reason}`, `/complete` `{soldPricePaise?}`, `/extend` `{holdExpiresAt}`
+- `POST /reservations` `{variantId, quantity, name, phone, source, holdHours?, note?}` (manual; creates `CONFIRMED`)
+- `POST /reservations/{id}/confirm` `{holdHours?}`, `/cancel` `{reason}`, `/complete` `{unitPricePaise?}`, `/extend` `{holdExpiresAt}`
 - `PATCH /reservations/{id}` `{adminNotes}`
 - `GET /reservations/summary` → counts by status, used for the "new requests" badge
 
 **Analytics** (all take `from`, `to`)
 - `GET /analytics/overview` → totals and a daily series for views, unique visitors, wishlist adds, WhatsApp clicks, shares, reservation requests
-- `GET /analytics/products` → per-product table of the same metrics; sortable; paginated
-- `GET /analytics/inventory` → counts by availability and by category, total MRP value of available stock
-- `GET /analytics/sales` → sarees sold, total sold value, and average sold price, split by channel (online reservation, WhatsApp, walk-in), with a daily series. When `soldPricePaise` is omitted on mark-sold or complete, the backend stores the effective price at that moment, so every sale has a value
+- `GET /analytics/products` → per-product table of the same metrics, each row expandable by colour; sortable; paginated
+- `GET /analytics/inventory` → pieces on hand, held, and free, by category and colour; total MRP value of free stock; variants with 1 piece left
+- `GET /analytics/sales` → pieces sold, total sold value, and average price per piece, split by channel (online reservation, WhatsApp, walk-in), with a daily series. Voided sales are excluded. When `unitPricePaise` is omitted on mark-sold or complete, the backend stores the effective price at that moment, so every sale has a value
 - `GET /analytics/insights` → "wanted but unreserved" (high interest, still available) and "not moving" (published 30+ days, low views)
 
 **Settings:** `GET /settings`, `PUT /settings` (OWNER only).
@@ -249,20 +299,21 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 
 ### 8.2 Behaviour
 
-- **Product card:** portrait image (3:4), name, price (MRP struck through when on sale), badge (`Reserved`, `Sold`, or sale label), heart button.
-- **Detail actions:** Wishlist, Share, "I'm interested on WhatsApp", Reserve. When `RESERVED`: no Reserve button. When `SOLD`: no actions except Wishlist-free "See similar".
-- **Wishlist:** list of product ids in `localStorage` (small Zustand store with persist). Hydrated through `POST /products/lookup`. Items that are no longer published are dropped quietly.
+- **Product card:** portrait image (3:4), name, price (MRP struck through when on sale), badge (`Reserved`, `Sold out`, or sale label), colour swatches when there is more than one colour, heart button. The heart saves the displayed colour.
+- **Colour picker (detail page):** swatches with the colour name. Choosing one switches the gallery, code, availability, and actions, and sets `?colour=<slug>` in the URL so a shared link opens on that colour. A reserved or sold-out colour stays selectable and is labelled in text, not by colour alone. An unknown or missing `colour` falls back to the display variant.
+- **Detail actions:** Wishlist, Share, "I'm interested on WhatsApp", Reserve. All act on the selected colour. When that colour is `RESERVED`: no Reserve button. When it is `SOLD_OUT`: no Reserve or WhatsApp button; suggest the other available colours, then similar sarees.
+- **Wishlist:** list of variant ids in `localStorage` (small Zustand store with persist). Hydrated through `POST /products/lookup`. Items that are no longer published are dropped quietly.
 - **Share:** Web Share API where available; otherwise copy link plus a WhatsApp share link.
 - **WhatsApp interest:** opens `https://wa.me/<number>?text=<encoded>` with:
-  `Hi, I'm interested in this saree: <name> (<code>), ₹<price>. <url>`
-- **Wishlist on WhatsApp:** one message listing each saree's code, name, and link.
+  `Hi, I'm interested in this saree: <name>, <colour> (<variant code>), ₹<price>. <url>`
+- **Wishlist on WhatsApp:** one message listing each saree's variant code, name, colour, and link.
 - **Reserve form:** name, phone, optional note, consent line linking to `/privacy`. On success: show reference, expiry of the request, and a WhatsApp button prefilled with the reference. Save `publicToken` in `localStorage`. On `PRODUCT_NOT_AVAILABLE`: explain and refresh the page state.
 - **Visitor id:** random UUID in `localStorage`, used only for analytics events. No cookies.
 - **Mobile navigation:** a sticky bottom bar on phones with Home, Sarees, Wishlist (with count), and Reservations.
 
 ### 8.3 SEO and link previews
 
-- `generateMetadata` on the detail page: title, description, canonical URL, Open Graph and Twitter tags using the primary image, name, and price.
+- `generateMetadata` on the detail page: title, description, canonical URL, Open Graph and Twitter tags using the primary image, name, and price. When `?colour=` is present, the preview uses that colour's image; the canonical URL never includes it.
 - JSON-LD `Product` with `offers` (price, INR, availability).
 - Keep the Open Graph image small in file size, and test previews on a real phone in WhatsApp before launch.
 - Sitemap built from `/products/sitemap`.
@@ -280,10 +331,10 @@ Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: o
 | `/login` | Email and password |
 | `/` | Dashboard: new requests, holds expiring today, counts by availability, top sarees this week |
 | `/products` | Table with search by name or code, filters, quick status |
-| `/products/new`, `/products/$id` | Form: details, taxonomy, pricing and sale, images (upload, reorder, primary, alt text), publish controls |
-| `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
+| `/products/new`, `/products/$id` | Form: details, taxonomy, pricing and sale, publish controls. Colours section: add a colour, set its quantity, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text) |
+| `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, free pieces, and waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
 | `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
-| `/in-store` | Large-card grid of sarees available right now, search by code, one-tap "Mark sold" and "Reserve". Built for a phone or tablet in the shop |
+| `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
 | `/analytics` | Overview chart, product table, sales by channel, inventory, insights |
 | `/taxonomy` | Manage categories, fabrics, colours, occasions |
 | `/settings` | Store settings (OWNER) |
@@ -321,13 +372,13 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 
 ## 12. Quality
 
-- **Backend tests:** unit tests for pricing and the reservation state machine (every row of §5.3, plus invalid transitions); integration tests with Testcontainers; a concurrency test proving two simultaneous confirms on one product yield exactly one `CONFIRMED`.
+- **Backend tests:** unit tests for pricing and the reservation state machine (every row of §5.3, plus invalid transitions); integration tests with Testcontainers; a concurrency test proving two simultaneous confirms on a variant with one free piece yield exactly one `CONFIRMED`, and that parallel confirms never exceed the free pieces.
 - **Frontend tests:** Vitest for helpers (money, WhatsApp message builder, wishlist store) and key components.
 - **End-to-end (Playwright):**
   1. Admin creates and publishes a saree; it appears on the storefront.
   2. Shopper wishlists a saree and sees it on `/wishlist`.
-  3. Shopper reserves; admin confirms; storefront shows "Reserved"; admin completes; storefront shows "Sold".
-  4. Hold expires; saree is available again.
+  3. A colour has 2 pieces. Shopper reserves one; admin confirms; the storefront still shows it as available. The second is reserved and confirmed; it shows "Reserved". Admin completes both; it shows "Sold out".
+  4. Hold expires; the piece is available again.
 - **CI (GitHub Actions):** lint, typecheck, tests, and builds for backend and frontends on every pull request. Fails if the generated API client is out of date.
 - **Performance:** listing and detail pages target a mobile Lighthouse performance score of 90+. Images are responsive and lazy-loaded below the fold.
 - **Accessibility:** keyboard-usable, labelled controls, colour contrast at WCAG AA.
@@ -369,7 +420,8 @@ Later:
 - **Payments and orders:** prices are already in paise; a reservation can grow into an order. Rules to follow when this is built: order totals and discounts are computed on the server only, never trusted from the client; payment webhooks are verified by signature; stock changes and order creation happen in one database transaction; coupon usage is recorded in that same transaction.
 - **Coupons and discount rules:** codes with percent or flat value, minimum order, date window, usage limits. Non-stackable by default.
 - **Customer accounts:** `visitor_id` and the local wishlist can merge into an account at first login. Order history and saved addresses follow.
-- **Stock quantities and variants:** replace product `availability` with counts; reservations then hold a unit.
+- **More variant options:** price per colour, or a second option such as blouse type.
+- **Shopper quantity:** let shoppers request more than one piece (the column already exists).
 - **Reviews** on sold sarees or the store.
 - **Category hierarchy:** a parent on `term` for sub-categories.
 - **Mobile app:** reuses the public API; add token auth for customers and push notifications.

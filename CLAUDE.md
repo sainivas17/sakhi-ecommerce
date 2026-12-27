@@ -60,7 +60,9 @@ pnpm gen:api                    # regenerate packages/api-client from OpenAPI
 - Errors use RFC 9457 Problem Details with a stable `code` field (see spec §7.1).
 - Time is `Instant` in UTC (`timestamptz`). IDs are UUIDs. Money is a `long` in paise.
 - Validate all input with Jakarta Validation. Mask phone numbers in logs.
-- Reservation and availability changes go through the state machine service only (spec §5), inside a transaction that locks the product row.
+- Stock counters change only through `InventoryService`, inside a transaction that locks the variant row (spec §5.1, §5.3).
+- Reservation status changes only through the state machine service (spec §5.3).
+- Availability is derived from the stock counters, never stored or set.
 - Tests: unit tests for services, integration tests with Testcontainers Postgres for repositories and controllers.
 
 ## Frontend conventions

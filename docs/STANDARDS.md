@@ -48,7 +48,9 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 
 - `@Transactional` on service methods only. Queries use `readOnly = true`.
 - No network calls (object storage, webhooks, email) inside a database transaction. Publish an event and handle it after commit.
-- Availability and reservation changes happen only in the state machine service. No other code sets those fields.
+- Stock counters (`stock_on_hand`, `stock_reserved`) change only through `InventoryService`, which locks the variant row in the same transaction. No other code writes them.
+- Reservation status changes only through the reservation state machine service, which calls `InventoryService` for any stock change.
+- Availability is derived from the stock counters, never stored or set.
 - Time comes from an injected `Clock`. Never call `Instant.now()` directly in domain code.
 - Domain failures throw specific exceptions. Never catch `Exception` broadly, and never swallow an exception.
 
