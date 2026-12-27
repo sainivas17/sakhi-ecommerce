@@ -9,8 +9,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['scripts/**/*.ts'],
-      // CLI entry point: argument parsing and process exit code only.
-      exclude: ['**/*.test.ts', 'scripts/checkBarrels.ts'],
+      // CLI entry points: input, output and process exit code only.
+      exclude: [
+        '**/*.test.ts',
+        'scripts/checkBarrels.ts',
+        'scripts/checkBundleSize.ts',
+        'scripts/printChangedAreas.ts',
+      ],
       thresholds: {
         lines: COVERAGE_THRESHOLD,
         functions: COVERAGE_THRESHOLD,

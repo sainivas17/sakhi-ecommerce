@@ -1,0 +1,164 @@
+# Runs every check from STANDARDS §4. Branch protection on `main` requires only the `ci-ok` job.
+# Actions are pinned to commit SHAs and scanner images to digests, because tags can be moved.
+name: CI
+
+on:
+  pull_request:
+    # `edited` covers a changed target branch, which changes the diff but not the head commit.
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same pull request or branch cancels the run it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Lets backend-only and frontend-only pull requests skip the other side.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request merge commit and its parents.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Find changed areas
+        id: areas
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" == 'pull_request' ]]; then
+            # HEAD is the merge commit; its first parent is the target branch.
+            git diff --name-only --no-renames HEAD^1 HEAD \
+              | node packages/config/scripts/printChangedAreas.ts | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'backend=true\nfrontend=true\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  # Always runs: Prettier also covers files outside the frontend, such as the backend's YAML.
+  repository:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Check commit messages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+      - run: pnpm format:check
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - name: Verify (Spotless, Error Prone, tests, ArchUnit, JaCoCo gate, package)
+        working-directory: backend
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Test with coverage gate
+        run: pnpm test
+      - run: pnpm build
+      - run: pnpm check:bundle
+
+  # Always runs: a secret or a vulnerable dependency can arrive in any file.
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Secrets stay in git history after they are deleted, so scan all of it.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan git history for secrets
+        run: >-
+          docker run --rm --volume "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --no-banner --redact
+      - name: Scan dependencies for known vulnerabilities
+        if: success() || failure()
+        run: >-
+          docker run --rm --volume "$PWD:/repo:ro"
+          ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
+          scan source --lockfile=/repo/pnpm-lock.yaml --lockfile=/repo/backend/pom.xml
+
+  # The one required check. GitHub counts a skipped job as passing, so this tells a job skipped on
+  # purpose from one skipped because something before it broke.
+  ci-ok:
+    if: always()
+    needs: [changes, repository, backend, frontend, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check every job
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          REPOSITORY: ${{ needs.repository.result }}
+          SECURITY: ${{ needs.security.result }}
+          BACKEND: ${{ needs.backend.result }}
+          BACKEND_CHANGED: ${{ needs.changes.outputs.backend }}
+          FRONTEND: ${{ needs.frontend.result }}
+          FRONTEND_CHANGED: ${{ needs.changes.outputs.frontend }}
+        run: |
+          failed=0
+          check() { # job, result, changed
+            if [[ "$2" == 'success' || ( "$2" == 'skipped' && "$3" == 'false' ) ]]; then
+              echo "ok      $1: $2"
+            else
+              echo "::error::$1: $2"
+              failed=1
+            fi
+          }
+          check changes "$CHANGES" always
+          check repository "$REPOSITORY" always
+          check security "$SECURITY" always
+          check backend "$BACKEND" "$BACKEND_CHANGED"
+          check frontend "$FRONTEND" "$FRONTEND_CHANGED"
+          exit "$failed"
