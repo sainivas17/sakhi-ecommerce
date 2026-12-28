@@ -41,7 +41,7 @@ Habits that save usage:
 
 ## Phase 1: Catalogue backend
 
-- [ ] **1.1 Schema, part 1.** SPEC §5.1, §6. Flyway migration for `admin_user`, `refresh_token`, `term`, `product`, `product_variant`, `product_term`, `product_image`, `store_settings`, `audit_log`, with all indexes and constraints. Entities and repositories. Seed data for the `local` profile only.
+- [x] **1.1 Schema, part 1.** SPEC §5.1, §6. Flyway migration for `admin_user`, `refresh_token`, `term`, `product`, `product_variant`, `product_term`, `product_image`, `store_settings`, `audit_log`, with all indexes and constraints. Entities and repositories. Seed data for the `local` profile only.
   *Done when:* migration applies cleanly, repository tests pass, and tests prove the database rejects reserved stock above stock on hand, a duplicate colour on one product, and a second primary image on one variant.
 - [ ] **1.2 Admin auth.** SPEC §7.3 (Auth), §11. Login, refresh with rotation and reuse detection, logout, me. Bootstrap admin. Role checks. Login rate limit.
   *Done when:* tests cover success, wrong password, expired token, rotated-token reuse, and role denial.
