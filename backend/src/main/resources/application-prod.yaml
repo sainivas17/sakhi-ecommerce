@@ -1,9 +1,25 @@
-# Production. Every connection setting is required; there are no fallbacks.
+# Production. Every setting is required, except the first admin's; there are no fallbacks.
 spring:
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USER}
     password: ${DATABASE_PASSWORD}
+
+server:
+  # Take the client's address and scheme from the proxy, if it is one of TRUSTED_PROXIES.
+  forward-headers-strategy: native
+
+sareestore:
+  jwt:
+    secret: ${JWT_SECRET}
+  bootstrap-admin:
+    # Needed only until the first admin exists.
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  web:
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS}
+    admin-origin: ${ADMIN_ORIGIN}
+    trusted-proxies: ${TRUSTED_PROXIES}
 
 logging:
   structured:

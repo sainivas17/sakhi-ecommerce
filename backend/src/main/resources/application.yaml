@@ -26,6 +26,24 @@ server:
   error:
     include-stacktrace: never
     include-message: never
+  # X-Forwarded-* headers are ignored unless a profile turns this on (prod does).
+  forward-headers-strategy: none
+  tomcat:
+    remoteip:
+      internal-proxies: ${sareestore.web.trusted-proxies}
+
+sareestore:
+  auth:
+    access-token-lifetime: 15m
+    # Renewed on each rotation, up to max-session-length after login.
+    refresh-token-lifetime: 3d
+    max-session-length: 90d
+    # How long the most recently rotated refresh token may be presented again (second tab, retry).
+    reuse-grace: 10s
+    # May be false only in the local profile; the app refuses to start otherwise.
+    refresh-cookie-secure: true
+  web:
+    trusted-proxies: 127.0.0.1/32
 
 management:
   endpoints:

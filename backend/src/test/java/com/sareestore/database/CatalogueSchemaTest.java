@@ -211,10 +211,22 @@ class CatalogueSchemaTest extends AbstractPersistenceTest {
   @Test
   void refreshToken_whenHashIsTaken_isRejected() {
     UUID adminId = rows.insertAdmin("owner@example.com", "OWNER");
-    rows.insertRefreshToken(adminId, "hash");
+    rows.insertRefreshToken(adminId, "hash", UUID.randomUUID());
 
     assertRejectedBy(
-        "refresh_token_token_hash_key", () -> rows.insertRefreshToken(adminId, "hash"));
+        "refresh_token_token_hash_key",
+        () -> rows.insertRefreshToken(adminId, "hash", UUID.randomUUID()));
+  }
+
+  @Test
+  void refreshToken_whenFamilyAlreadyHasAUsableToken_isRejected() {
+    UUID adminId = rows.insertAdmin("owner@example.com", "OWNER");
+    UUID familyId = UUID.randomUUID();
+    rows.insertRefreshToken(adminId, "first", familyId);
+
+    assertRejectedBy(
+        "refresh_token_one_live_per_family",
+        () -> rows.insertRefreshToken(adminId, "second", familyId));
   }
 
   @Test

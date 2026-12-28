@@ -30,11 +30,20 @@ public class AdminUser extends BaseEntity {
   protected AdminUser() {}
 
   public AdminUser(String email, String passwordHash, String name, AdminRole role) {
-    this.email = email.toLowerCase(Locale.ROOT);
+    this.email = normaliseEmail(email);
     this.passwordHash = passwordHash;
     this.name = name;
     this.role = role;
     this.active = true;
+  }
+
+  /** Emails are stored and looked up in lower case. */
+  public static String normaliseEmail(String email) {
+    return email.toLowerCase(Locale.ROOT);
+  }
+
+  public void recordLogin(Instant loggedInAt) {
+    this.lastLoginAt = loggedInAt;
   }
 
   public String email() {

@@ -5,3 +5,10 @@ spring:
     properties:
       hibernate:
         show_sql: false
+
+sareestore:
+  jwt:
+    secret: integration-tests-only-jwt-signing-key
+  web:
+    cors-allowed-origins: https://store.example.com,https://admin.example.com
+    admin-origin: https://admin.example.com

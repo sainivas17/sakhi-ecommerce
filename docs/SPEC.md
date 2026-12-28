@@ -154,7 +154,9 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 
 **admin_user**: `email` (unique, lowercased), `password_hash`, `name`, `role` (`OWNER`, `STAFF`), `is_active`, `last_login_at`.
 
-**refresh_token**: `admin_user_id` FK, `token_hash` (unique), `expires_at`, `revoked_at`, `user_agent`.
+**refresh_token**: `admin_user_id` FK, `token_hash` (unique), `expires_at`, `revoked_at`, `user_agent`, `family_id uuid` (not null), `family_started_at` (not null), `rotated_from_id` FK refresh_token (nullable).
+- Each login starts a new family. Every rotated token keeps its `family_id` and `family_started_at`; `rotated_from_id` is the token it replaced.
+- At most one unrevoked token per family (partial unique index on `family_id` where `revoked_at is null`).
 
 **term** (admin-managed filter values): `type` (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`), `name`, `slug`, `sort_order`, `is_active`, `colour_hex` (only for `COLOUR`). Unique on (`type`, `slug`).
 
@@ -237,11 +239,18 @@ Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code,
 
 **Auth**
 - `POST /auth/login` `{email, password}` → `{accessToken, expiresIn, user}` and sets the refresh cookie.
-- `POST /auth/refresh` → new access token; rotates the refresh token.
-- `POST /auth/logout` → revokes the refresh token.
-- `GET /auth/me`
+- `POST /auth/refresh` → `{accessToken, expiresIn}`; rotates the refresh token.
+- `POST /auth/logout` → 204; revokes the refresh token's family and clears the cookie. Succeeds when already signed out.
+- `GET /auth/me` → the signed-in admin: `{id, email, name, role}`, the same shape as `user` above.
 
-Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: opaque, 14 days, stored hashed, sent as an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api/v1/admin/auth`. The refresh endpoint also checks the `Origin` header. Reuse of a rotated refresh token revokes the whole chain.
+Access token: JWT, 15 minutes, held in memory by the admin app. Refresh token: opaque, stored hashed, sent as an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/api/v1/admin/auth`. The refresh endpoint also requires the `Origin` header to be `ADMIN_ORIGIN`.
+
+Sessions (all times are typed configuration):
+- A refresh token lasts 3 days, renewed on each rotation.
+- A session ends 90 days after login (`family_started_at`), whatever the activity. No token expires later than that, and the cookie's `Max-Age` matches the token's expiry.
+- Each login is a session of its own (a token family). Ending one never affects the admin's other devices.
+- Reuse grace: if the most recently rotated token is presented again within 10 seconds (two tabs, or a lost response), a new token is issued in the same family and replaces the one issued before. After 10 seconds, or for any older token, the family is revoked. The token issued before counts as older, so if a browser ends up keeping that one (responses arriving out of order), its next refresh signs that device out. The admin app must share one refresh between tabs to make this rare.
+- Deactivating an admin or changing their role takes effect at the next refresh, so within 15 minutes.
 
 **Products**
 - `GET /products` (all visibilities; filters: `visibility`, `availability`, `category`, `q` by name or code; paginated)
@@ -364,10 +373,11 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 ## 11. Security and privacy
 
 - HTTPS everywhere. Security headers on all three apps (HSTS, `X-Content-Type-Options`, `Referrer-Policy`, a Content Security Policy).
-- CORS allow-list: only the storefront and admin origins. Credentials allowed only for the admin origin.
-- Passwords hashed with Argon2id or BCrypt. Minimum 10 characters.
+- CORS allow-list: only the storefront and admin origins. Credentials allowed only for the admin origin (`ADMIN_ORIGIN`), which is also the only origin allowed on `/api/v1/admin`.
+- Passwords hashed with BCrypt through Spring's `DelegatingPasswordEncoder`, which stores the method with each hash so it can change later without password resets. Minimum 10 characters, maximum 72 bytes (BCrypt ignores the rest); longer passwords are a validation error.
+- The refresh cookie's `Secure` flag may be off only in the `local` profile. The backend refuses to start otherwise.
 - First admin is created at startup from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` only when no admin exists.
-- Rate limits (in-memory token buckets in v1): login 5 per 15 minutes per IP + email; `POST /reservations` 5 per hour per IP; `POST /events` 60 per minute per IP. Trust `X-Forwarded-For` only from the known proxy.
+- Rate limits (in-memory token buckets in v1): login 5 per 15 minutes per IP + email (cleared by a successful login) and 20 failures per 15 minutes per IP across all emails; `POST /reservations` 5 per hour per IP; `POST /events` 60 per minute per IP. Trust `X-Forwarded-For` only from the known proxy (`TRUSTED_PROXIES`).
 - Uploads: validate content type and size on both the presign and confirm steps; random storage keys; no public write access to the bucket.
 - Customer name and phone are personal data: admin-only, masked in logs, never in URLs, never in public responses. The privacy page says what is collected and why. Check legal obligations for customer data before launch.
 - Secrets only in environment variables. Dependency scanning in CI.
@@ -392,15 +402,19 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 | Variable | Used by | Purpose |
 |---|---|---|
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | backend | Postgres |
-| `JWT_SECRET` | backend | Signing access tokens |
+| `JWT_SECRET` | backend | Signing access tokens. At least 32 bytes |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | backend | First admin |
 | `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_REGION` | backend | Object storage |
 | `IMAGE_BASE_URL` | backend, storefront | CDN base for image URLs |
-| `CORS_ALLOWED_ORIGINS` | backend | Storefront and admin origins |
+| `CORS_ALLOWED_ORIGINS` | backend | Storefront and admin origins, comma-separated |
+| `ADMIN_ORIGIN` | backend | The admin app's origin: the only one that may call the admin API from a browser and send the refresh cookie |
+| `TRUSTED_PROXIES` | backend | Comma-separated CIDR ranges of the proxies whose `X-Forwarded-*` headers are believed |
 | `STOREFRONT_REVALIDATE_URL`, `REVALIDATE_SECRET` | backend, storefront | Cache refresh webhook |
 | `API_BASE_URL` | storefront (server) | Backend URL |
 | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` | storefront (browser) | Public URLs |
 | `VITE_API_BASE_URL` | admin | Backend URL |
+
+Session times (§7.3) are not environment variables: they are the `sareestore.auth` properties in `application.yaml`.
 
 Profiles: `local`, `test`, `prod`. Keep `.env.example` files current.
 

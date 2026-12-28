@@ -8,3 +8,16 @@ spring:
   flyway:
     # Adds the sample catalogue. No other profile may list the seed folder.
     locations: classpath:db/migration,classpath:db/seed/local
+
+sareestore:
+  jwt:
+    secret: ${JWT_SECRET:local-development-only-jwt-signing-key}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:owner@example.com}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:local-owner-password}
+  auth:
+    # Local development uses plain HTTP, where some browsers refuse Secure cookies.
+    refresh-cookie-secure: false
+  web:
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+    admin-origin: ${ADMIN_ORIGIN:http://localhost:5173}

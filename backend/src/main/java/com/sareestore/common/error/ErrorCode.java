@@ -16,6 +16,7 @@ public enum ErrorCode {
   FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission to do this."),
   NOT_FOUND(HttpStatus.NOT_FOUND, "The requested resource was not found."),
   CONFLICT(HttpStatus.CONFLICT, "The request conflicts with the current state of the resource."),
+  RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later."),
   /**
    * A request the API does not support: wrong method (405), unacceptable response type (406),
    * unsupported media type (415) and similar. Framework responses keep their own status.
@@ -54,6 +55,7 @@ public enum ErrorCode {
       case FORBIDDEN -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT -> CONFLICT;
+      case TOO_MANY_REQUESTS -> RATE_LIMITED;
       default -> REQUEST_NOT_SUPPORTED;
     };
   }

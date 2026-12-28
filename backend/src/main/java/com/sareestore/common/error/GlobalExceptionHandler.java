@@ -1,5 +1,6 @@
 package com.sareestore.common.error;
 
+import com.sareestore.common.ratelimit.RateLimitExceededException;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   ResponseEntity<ProblemDetail> handleApplicationException(ApplicationException exception) {
     ErrorCode code = exception.errorCode();
     return respond(Problems.of(code.status(), code, exception.getMessage()));
+  }
+
+  @ExceptionHandler(RateLimitExceededException.class)
+  ResponseEntity<ProblemDetail> handleRateLimitExceeded(RateLimitExceededException exception) {
+    ErrorCode code = exception.errorCode();
+    return ResponseEntity.status(code.status())
+        .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
+        .body(Problems.of(code.status(), code));
   }
 
   @ExceptionHandler(AuthenticationException.class)

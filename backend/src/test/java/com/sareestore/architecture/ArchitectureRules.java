@@ -3,11 +3,15 @@ package com.sareestore.architecture;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import com.sareestore.common.security.AdminAccess;
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
@@ -20,15 +24,19 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
+import java.util.Arrays;
 import java.util.Optional;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.data.repository.Repository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The layering and coding rules from STANDARDS §2.1, §2.2 and §2.4, written once and parameterised
- * by root package. {@link ArchitectureTest} applies them to the application; {@link
+ * The layering and coding rules from STANDARDS §2.1, §2.2, §2.4 and §2.6, written once and
+ * parameterised by root package. {@link ArchitectureTest} applies them to the application; {@link
  * ArchitectureRulesTest} proves each one catches a deliberate violation.
  *
  * <p>A feature is the first package below the root ({@code com.sareestore.product}); {@code common}
@@ -140,6 +148,48 @@ final class ArchitectureRules {
     return CompositeArchRule.of(onClasses)
         .and(onMethods)
         .because("@Transactional belongs on service methods only");
+  }
+
+  /** STANDARDS §2.6: every admin endpoint declares its required role explicitly. */
+  static ArchRule adminEndpointsDeclareTheirAccess(String root) {
+    return methods()
+        .that()
+        .areDeclaredInClassesThat()
+        .resideInAPackage(root + API)
+        .and(areAdminEndpoints())
+        .should(declareTheirAccess())
+        .as("admin endpoints should declare who may call them with @PreAuthorize");
+  }
+
+  private static DescribedPredicate<JavaMethod> areAdminEndpoints() {
+    return DescribedPredicate.describe(
+        "are admin endpoints",
+        method -> {
+          RequestMapping onMethod =
+              AnnotatedElementUtils.findMergedAnnotation(method.reflect(), RequestMapping.class);
+          if (onMethod == null) {
+            return false;
+          }
+          RequestMapping onClass =
+              AnnotatedElementUtils.findMergedAnnotation(
+                  method.getOwner().reflect(), RequestMapping.class);
+          return startsWithAdminPath(onMethod) || (onClass != null && startsWithAdminPath(onClass));
+        });
+  }
+
+  private static boolean startsWithAdminPath(RequestMapping mapping) {
+    return Arrays.stream(mapping.path()).anyMatch(path -> path.startsWith(AdminAccess.PATH_PREFIX));
+  }
+
+  private static ArchCondition<JavaMethod> declareTheirAccess() {
+    return new ArchCondition<>("declare their access") {
+      @Override
+      public void check(JavaMethod method, ConditionEvents events) {
+        if (!AnnotatedElementUtils.hasAnnotation(method.reflect(), PreAuthorize.class)) {
+          events.add(SimpleConditionEvent.violated(method, method.getFullName()));
+        }
+      }
+    };
   }
 
   private static ArchCondition<JavaClass> notUseAnotherFeaturesRepositoriesOrEntities(String root) {

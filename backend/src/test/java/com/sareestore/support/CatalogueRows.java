@@ -92,16 +92,18 @@ public final class CatalogueRows {
     return id;
   }
 
-  public void insertRefreshToken(UUID adminUserId, String tokenHash) {
+  public void insertRefreshToken(UUID adminUserId, String tokenHash, UUID familyId) {
     jdbcTemplate.update(
         """
         insert into refresh_token
-          (id, admin_user_id, token_hash, expires_at, created_at, updated_at)
-        values (?, ?, ?, now(), now(), now())
+          (id, admin_user_id, token_hash, expires_at, family_id, family_started_at, created_at,
+           updated_at)
+        values (?, ?, ?, now(), ?, now(), now(), now())
         """,
         UUID.randomUUID(),
         adminUserId,
-        tokenHash);
+        tokenHash,
+        familyId);
   }
 
   private static String unique(String prefix) {

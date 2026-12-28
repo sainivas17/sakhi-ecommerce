@@ -65,4 +65,9 @@ class ArchitectureTest {
         .allowEmptyShould(true)
         .check(applicationClasses);
   }
+
+  @Test
+  void adminEndpoints_declareTheirAccess() {
+    ArchitectureRules.adminEndpointsDeclareTheirAccess(ROOT).check(applicationClasses);
+  }
 }

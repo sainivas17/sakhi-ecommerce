@@ -50,9 +50,11 @@ class AuthPersistenceTest extends AbstractPersistenceTest {
     AdminUser admin =
         adminUserRepository.save(
             new AdminUser("staff@example.com", "hashed", "Staff", AdminRole.STAFF));
+    Instant startedAt = Instant.parse("2027-01-29T00:00:00Z");
     Instant expiresAt = Instant.parse("2027-02-01T00:00:00Z");
     RefreshToken saved =
-        refreshTokenRepository.save(new RefreshToken(admin, "token-hash", expiresAt, "Browser"));
+        refreshTokenRepository.save(
+            RefreshToken.startFamily(admin, "token-hash", startedAt, expiresAt, "Browser"));
     flushAndClear();
 
     RefreshToken reloaded = refreshTokenRepository.findById(saved.id()).orElseThrow();
@@ -62,5 +64,7 @@ class AuthPersistenceTest extends AbstractPersistenceTest {
     assertThat(reloaded.expiresAt()).isEqualTo(expiresAt);
     assertThat(reloaded.userAgent()).isEqualTo("Browser");
     assertThat(reloaded.revokedAt()).isNull();
+    assertThat(reloaded.familyId()).isEqualTo(saved.familyId());
+    assertThat(reloaded.familyStartedAt()).isEqualTo(startedAt);
   }
 }

@@ -70,6 +70,12 @@ class ArchitectureRulesTest {
   }
 
   @Test
+  void adminEndpointsDeclareTheirAccess_whenOneDoesNot_fails() {
+    assertViolation(
+        ArchitectureRules.adminEndpointsDeclareTheirAccess(VIOLATING), "UndeclaredAdminController");
+  }
+
+  @Test
   void allRules_whenCodeIsLayeredCorrectly_pass() {
     assertThatCode(
             () -> {
@@ -82,6 +88,7 @@ class ArchitectureRulesTest {
               ArchitectureRules.noFieldInjection().check(compliantClasses);
               ArchitectureRules.noSystemClockReads().check(compliantClasses);
               ArchitectureRules.controllersAreNotTransactional(COMPLIANT).check(compliantClasses);
+              ArchitectureRules.adminEndpointsDeclareTheirAccess(COMPLIANT).check(compliantClasses);
             })
         .doesNotThrowAnyException();
   }
