@@ -8,13 +8,15 @@ A mobile-first catalogue where shoppers discover sarees and signal interest, and
 - Public storefront: browse, filter, search, detail page, wishlist, share, WhatsApp "I'm interested", reservation request.
 - Admin portal: products, images, taxonomy, sale pricing, reservations, in-store view, mark sold, analytics, settings.
 - REST API shared by both, designed so a mobile app can reuse it.
+- Languages: English, plus Hindi, Telugu, Kannada and Malayalam on the storefront, each switched on once its text is reviewed (§16).
 
 **Out of scope (v1), but must not be blocked by the design**
 - Payment gateway, delivery, order tracking, invoices.
 - Customer accounts and login.
 - Discount rules engine, coupons.
 - WhatsApp Business API automation.
-- Native mobile app, multiple languages.
+- Native mobile app.
+- Admin portal in languages other than English.
 
 ## 2. Assumptions to confirm before coding
 
@@ -24,7 +26,7 @@ A mobile-first catalogue where shoppers discover sarees and signal interest, and
 | A1b | **Confirmed.** Each colour has its own price and sale. The admin form fills in one price for all colours by default. | §5.2 changes. |
 | A2 | A reservation is a request. It holds a piece only after an admin confirms. | Instant holds need OTP verification. |
 | A3 | Backend is Spring Boot + PostgreSQL. | Rest of the spec still applies. |
-| A4 | English only, prices in INR, one physical store, one WhatsApp number. | Add i18n or multi-store fields. |
+| A4 | Storefront in English and four Indian languages (§16), admin in English. Prices in INR, one physical store, one WhatsApp number. | Add multi-store fields. |
 | A5 | Sold-out sarees stay visible with a "Sold out" badge for 7 days, then drop out of listings. Their links keep working. | Change the `sold_visible_days` setting. |
 
 ## 3. Users and key flows
@@ -150,7 +152,7 @@ A scheduled job runs every 5 minutes and expires overdue `PENDING` and `CONFIRME
 
 ## 6. Data model (PostgreSQL)
 
-All tables have `id uuid` primary key (except `event`), `created_at`, and `updated_at` as `timestamptz`. Money is `bigint` paise.
+All tables have `id uuid` primary key (except `event`, and `product_term` and the translation tables, whose key is a pair of columns), `created_at`, and `updated_at` as `timestamptz`. Money is `bigint` paise.
 
 - **Ids** are UUID version 7, so new rows are added at the end of the primary key index. They reveal when a row was created, so anything that grants access stays fully random: refresh tokens and `reservation.public_token`.
 - **Foreign keys** each have an index that starts with their columns; Postgres does not create these. Other indexes are added only for a known query.
@@ -183,6 +185,12 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 - Indexes: `colour_id`, `mrp_paise`.
 
 **product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both, plus an index on `term_id`. Colours come from variants, not from here.
+
+**product_translation**: `product_id` FK, `locale`, `name` (nullable), `description` (nullable), `origin` (`MACHINE`, `HUMAN`), `is_outdated`. Primary key on (`product_id`, `locale`). Trigram index on `name` for search.
+
+**term_translation**: `term_id` FK, `locale`, `name`, `origin` (`MACHINE`, `HUMAN`), `is_outdated`. Primary key on (`term_id`, `locale`).
+
+In both, `locale` is `hi`, `te`, `kn` or `ml` (check constraint). English stays in `product` and `term`. The rules are in §16.3.
 
 **product_image**: `variant_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index), plus a full index on `variant_id`.
 
@@ -219,17 +227,19 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 ### 7.1 Conventions
 
 - **Errors:** RFC 9457 Problem Details plus `code` (stable, upper snake case) and, for validation, `errors: [{field, message}]`.
-  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `CONFLICT`.
+  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `CONFLICT`.
 - **Pagination:** `?page=0&size=24` (max size 60). Response `{items, page, size, totalItems, totalPages}`.
 - **Public DTOs never contain:** piece counts, phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
 
 ### 7.2 Public endpoints (no auth)
 
+Every endpoint that returns product or term text takes `?lang=` (`en` by default, `hi`, `te`, `kn`, `ml`; anything else is 400 `VALIDATION_FAILED`) and falls back to English field by field (§16.3). `?lang=`, `nameEn` and search in translated names arrive in slice 4.5; earlier slices are English only.
+
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/store` | Store name, WhatsApp number, contact details |
 | GET | `/taxonomy` | Active terms grouped by type |
-| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q`. Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching colour |
+| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q` (matches the code, and the name in English or any translation). Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching colour |
 | GET | `/products/{slug}` | Full detail |
 | GET | `/products/{slug}/similar` | Up to 8, same category, nearest price, available first |
 | POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist; skips unpublished or inactive ones |
@@ -239,7 +249,7 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 | POST | `/reservations/{publicToken}/cancel` | Shopper cancels a `PENDING` or `CONFIRMED` reservation |
 | POST | `/events` | Body `{visitorId, events: [{type, productId?, variantId?, occurredAt, path?, referrer?, utmSource?}]}`, max 20. Returns 202 |
 
-Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `minPricePaise`, `maxPricePaise`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, mrpPaise, effectivePricePaise, discountPercent, saleLabel, primaryImage {url, width, height, alt}}`.
+Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `minPricePaise`, `maxPricePaise`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, mrpPaise, effectivePricePaise, discountPercent, saleLabel, primaryImage {url, width, height, alt}}`. The product and each colour also carry `nameEn`, the English name, for WhatsApp messages to the shop (§16.1).
 `displayVariant` is a variant matching the active colour, price, and on-sale filters (available first, then `sort_order`). With no such filter it is the first available variant by `sort_order`, or the first variant when none is available.
 Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colour {slug, name, hex}, mrpPaise, effectivePricePaise, discountPercent, saleLabel, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
 
@@ -264,6 +274,7 @@ Sessions (all times are typed configuration):
 - `GET /products` (all visibilities; filters: `visibility`, `availability`, `category`, `q` by name or code; paginated)
 - `POST /products`, `GET /products/{id}`, `PUT /products/{id}` (sends `version`)
 - `POST /products/{id}/publish`, `/unpublish`, `/archive`
+- Create, read and update include `translations [{locale, name?, description?, origin, isOutdated}]` (`isOutdated` is read-only; from slice 4.5)
 
 **Colours and stock**
 - `POST /products/{id}/variants` `{colourId, initialQuantity, mrpPaise, salePricePaise?, saleLabel?, saleStartsAt?, saleEndsAt?}`, `PUT /variants/{variantId}` (price and sale fields, `isActive`, `version`) (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
@@ -282,7 +293,9 @@ Sessions (all times are typed configuration):
 - `DELETE /variants/{variantId}/images/{imageId}`
 - Limits: JPEG, PNG, WebP; 8 MB each; 8 images per colour.
 
-**Taxonomy:** `GET/POST /terms`, `PUT /terms/{id}`, `DELETE /terms/{id}` (blocked if in use; deactivate instead).
+**Taxonomy:** `GET/POST /terms`, `PUT /terms/{id}`, `DELETE /terms/{id}` (blocked if in use; deactivate instead). Terms include `translations [{locale, name, origin, isOutdated}]` (from slice 4.5).
+
+**Translation (slice 4.5):** `POST /translations/draft` `{texts: [{key, text}], locales: []}` → `{drafts: [{key, locale, text}]}`. Returns machine drafts and saves nothing. 503 `TRANSLATION_UNAVAILABLE` when the provider is down or too slow, 429 `RATE_LIMITED` over the limit.
 
 **Reservations**
 - `GET /reservations` (filters: `status`, `productId`, `variantId`, `phone`, `source`, date range; paginated; includes free pieces and waitlist count for the variant)
@@ -306,6 +319,8 @@ Sessions (all times are typed configuration):
 
 ### 8.1 Routes
 
+Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other enabled languages, for example `/te/sarees/[slug]` (§16.1). `/sitemap.xml`, `/robots.txt` and `/api/*` never have a prefix.
+
 | Route | Purpose |
 |---|---|
 | `/` | Featured sarees, new arrivals, category tiles |
@@ -326,6 +341,7 @@ Sessions (all times are typed configuration):
 - **Share:** Web Share API where available; otherwise copy link plus a WhatsApp share link.
 - **WhatsApp interest:** opens `https://wa.me/<number>?text=<encoded>` with:
   `Hi, I'm interested in this saree: <name>, <colour> (<variant code>), ₹<price>. <url>`
+  Messages to the shop are always in English, with the English names and link, whatever language the page is in.
 - **Wishlist on WhatsApp:** one message listing each saree's variant code, name, colour, and link.
 - **Reserve form:** name, phone, optional note, consent line linking to `/privacy`. On success: show reference, expiry of the request, and a WhatsApp button prefilled with the reference. Save `publicToken` in `localStorage`. On `PRODUCT_NOT_AVAILABLE`: explain and refresh the page state.
 - **Visitor id:** random UUID in `localStorage`, used only for analytics events. No cookies.
@@ -336,12 +352,14 @@ Sessions (all times are typed configuration):
 - `generateMetadata` on the detail page: title, description, canonical URL, Open Graph and Twitter tags using the primary image, name, and price. When `?colour=` is present, the preview uses that colour's image; the canonical URL never includes it.
 - JSON-LD `Product` with one `offers` entry per colour (price, INR, availability).
 - Keep the Open Graph image small in file size, and test previews on a real phone in WhatsApp before launch.
-- Sitemap built from `/products/sitemap`.
+- Sitemap built from `/products/sitemap`, with every enabled language.
+- Correct `lang`, canonical and `hreflang` per language (§16.1).
 
 ### 8.4 Caching
 
 - Product and listing fetches are tagged (`products`, `product:<slug>`, `taxonomy`).
 - The backend calls `/api/revalidate` after a product, image, term, or availability change commits. Fallback: time-based revalidation every 5 minutes.
+- Pages and fetches are cached per language. The tags are shared by all languages, so one revalidation refreshes them all.
 - The reserve endpoint is always the source of truth for availability.
 
 ## 9. Admin portal (Vite + React)
@@ -351,12 +369,12 @@ Sessions (all times are typed configuration):
 | `/login` | Email and password |
 | `/` | Dashboard: new requests, holds expiring today, counts by availability, top sarees this week |
 | `/products` | Table with search by name or code, filters, quick status |
-| `/products/new`, `/products/$id` | Form: details, taxonomy, publish controls. Pricing: "Same price for all colours" switch, on by default. Colours section: add a colour, set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text) |
+| `/products/new`, `/products/$id` | Form: details, taxonomy, publish controls. Pricing: "Same price for all colours" switch, on by default. Colours section: add a colour, set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text). Translations: name and description per language, with a button that fills in drafts (§16.3) |
 | `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, free pieces, and waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
 | `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
 | `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
 | `/analytics` | Overview chart, product table, sales by channel, inventory, insights |
-| `/taxonomy` | Manage categories, fabrics, colours, occasions |
+| `/taxonomy` | Manage categories, fabrics, colours, occasions, and their translated names |
 | `/settings` | Store settings (OWNER) |
 | `/users` | Admin users (OWNER) |
 
@@ -366,6 +384,7 @@ Behaviour:
 - Reservation summary polled every 60 seconds for the badge.
 - Destructive or irreversible actions (archive, mark sold, cancel) ask for confirmation.
 - Forms show server validation errors next to fields.
+- English only for now, but all text comes from the message file (§16.2).
 - The portal must work well on a phone, since staff will use it in the shop.
 
 ## 10. Analytics
@@ -385,7 +404,7 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 - Passwords hashed with BCrypt through Spring's `DelegatingPasswordEncoder`, which stores the method with each hash so it can change later without password resets. Minimum 10 characters, maximum 72 bytes (BCrypt ignores the rest); longer passwords are a validation error.
 - The refresh cookie's `Secure` flag may be off only in the `local` profile. The backend refuses to start otherwise.
 - First admin is created at startup from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` only when no admin exists.
-- Rate limits (in-memory token buckets in v1): login 5 per 15 minutes per IP + email (cleared by a successful login) and 20 failures per 15 minutes per IP across all emails; `POST /reservations` 5 per hour per IP; `POST /events` 60 per minute per IP. Trust `X-Forwarded-For` only from the known proxy (`TRUSTED_PROXIES`).
+- Rate limits (in-memory token buckets in v1): login 5 per 15 minutes per IP + email (cleared by a successful login) and 20 failures per 15 minutes per IP across all emails; `POST /reservations` 5 per hour per IP; `POST /events` 60 per minute per IP. Translation drafts are limited per admin (typed configuration). Trust `X-Forwarded-For` only from the known proxy (`TRUSTED_PROXIES`).
 - Uploads: validate content type and size on both the presign and confirm steps; random storage keys; no public write access to the bucket.
 - Customer name and phone are personal data: admin-only, masked in logs, never in URLs, never in public responses. The privacy page says what is collected and why. Check legal obligations for customer data before launch.
 - Secrets only in environment variables. Dependency scanning in CI.
@@ -400,7 +419,7 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
   2. Shopper wishlists a saree and sees it on `/wishlist`.
   3. A colour has 2 pieces. Shopper reserves one; admin confirms; the storefront still shows it as available. The second is reserved and confirmed; it shows "Reserved". Admin completes both; it shows "Sold out".
   4. Hold expires; the piece is available again.
-- **CI (GitHub Actions):** lint, typecheck, tests, and builds for backend and frontends on every pull request. Fails if the generated API client is out of date.
+- **CI (GitHub Actions):** lint, typecheck, tests, and builds for backend and frontends on every pull request. Fails if the generated API client is out of date, or if `pnpm i18n:check` does (§16.2).
 - **Performance:** listing and detail pages target a mobile Lighthouse performance score of 90+. Images are responsive and lazy-loaded below the fold.
 - **Accessibility:** keyboard-usable, labelled controls, colour contrast at WCAG AA.
 - **Observability:** structured JSON logs with a request id; Spring Actuator health; an error tracker on all three apps; an external uptime check on the storefront and the API health endpoint.
@@ -417,6 +436,7 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 | `CORS_ALLOWED_ORIGINS` | backend | Storefront and admin origins, comma-separated |
 | `ADMIN_ORIGIN` | backend | The admin app's origin: the only one that may call the admin API from a browser and send the refresh cookie |
 | `TRUSTED_PROXIES` | backend | Comma-separated CIDR ranges of the proxies whose `X-Forwarded-*` headers are believed |
+| `TRANSLATION_API_KEY` | backend, `pnpm i18n:translate` | Machine translation provider (chosen in slice 4.5) |
 | `STOREFRONT_REVALIDATE_URL`, `REVALIDATE_SECRET` | backend, storefront | Cache refresh webhook |
 | `API_BASE_URL` | storefront (server) | Backend URL |
 | `NEXT_PUBLIC_API_BASE_URL`, `NEXT_PUBLIC_SITE_URL` | storefront (browser) | Public URLs |
@@ -452,5 +472,55 @@ Later:
 - **Category hierarchy:** a parent on `term` for sub-categories.
 - **Mobile app:** reuses the public API; add token auth for customers and push notifications.
 - **WhatsApp Business API:** automatic confirmations and reminders.
-- **Languages:** keep user-facing strings in one place per app so they can be translated later.
+- **Admin in other languages:** its text is already in message files (§16.2).
 - **Scaling out:** more than one backend instance needs a shared store (Redis) for rate limits and a distributed lock for the expiry job.
+
+## 16. Languages
+
+### 16.1 Languages and routing
+
+| Language | Storefront URL | Page `lang` |
+|---|---|---|
+| English (default) | no prefix | `en` |
+| Hindi | `/hi` | `hi` |
+| Telugu | `/te` | `te` |
+| Kannada | `/kn` | `kn` |
+| Malayalam | `/ml` | `ml` |
+
+- Each language has an `enabled` flag, kept in one shared file in `packages/config`. English is always enabled. A disabled language is not routed (404) and is not listed in the switcher, `hreflang` or the sitemap.
+- The admin portal is in English only for now.
+- **Switcher:** in the storefront header. It keeps the current page, including its URL params.
+- **Suggestion:** when the browser prefers another enabled language, a dismissible banner offers it. The site never redirects by itself. The choice to dismiss is kept in `localStorage`, not a cookie. The check runs in the browser, so cached pages stay the same for everyone.
+- **SEO:** each page has the right `<html lang>` and a canonical URL pointing to itself in its own language. `hreflang` links every enabled language, with English as `x-default`. The sitemap lists every enabled language.
+- **Fonts:** each script's font loads only on pages in its own language.
+- **The same in every language:** prices (including the `en-IN` format), codes, slugs and filter values in URLs.
+- **Always English:** WhatsApp messages to the shop and staff notifications. A message built on a translated page uses `nameEn` and the unprefixed link.
+
+### 16.2 Fixed text
+
+Text written by developers: labels, buttons, headings, errors, accessibility labels, page titles.
+
+- One JSON message file per language per app, and one set for backend emails once there are any. Git is the only source; nothing is copied to the database. A missing message falls back to English.
+- Both apps use the same translation API: a hook in client components, and its server equivalent in Next.js Server Components. Keys are typed from the English file. Hardcoded user-facing text fails lint.
+- The storefront turns an API error `code` into its own message. It never shows the backend's `detail` or field messages, which are in English.
+- `pnpm i18n:translate` fills the other languages from English:
+  - only keys that are new or whose English changed, and never a reviewed one;
+  - placeholders are kept intact;
+  - a glossary of saree terms fixes how words such as "zari" or "pallu" are written;
+  - any output identical to the English is reported.
+- One state file per app, in git next to the message files, records for each translated key which English text it came from and whether a person has reviewed it.
+- `pnpm i18n:check` runs in CI. Missing keys and broken placeholders fail for enabled languages. For disabled languages, and for reviewed keys whose English has since changed, it only reports them.
+- A language is enabled only after its messages are reviewed.
+
+### 16.3 Saree and filter text
+
+Text written by staff: product names and descriptions, and term names.
+
+- **Drafting:** the form sends the English text to `POST /translations/draft`, fills the translation fields with the result, and saves nothing. Staff edit, then save as usual.
+- **Origin:** a draft saved unchanged is `MACHINE`. Editing a translation makes it `HUMAN`.
+- **Outdated:** when the English text changes, existing translations are marked `is_outdated`, except those changed in the same save. They are never replaced silently. The admin form points them out, and the storefront keeps showing them until staff update them.
+- **Reading:** public endpoints return the text for `?lang=` and fall back to English for each missing field.
+- **Search:** matches the English name and the translated names.
+- **Still English in every language:** sale labels, care instructions, image alt text, and the store's name and address.
+- **Provider:** the backend's `translation` module hides it behind an interface, with a timeout, a rate limit and a fake for tests. The call is made outside any database transaction. Saving a saree never calls it, so saving works when the provider is down.
+- `product_translation` belongs to the `product` feature and `term_translation` to `taxonomy`. The `translation` module stores nothing.

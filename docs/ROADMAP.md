@@ -59,7 +59,7 @@ Habits that save usage:
 
 ## Phase 3: Admin app
 
-- [ ] **3.1 Shell and auth.** SPEC §9. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns.
+- [ ] **3.1 Shell and auth.** SPEC §9, §16.2. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns. English message file, translation hook with typed keys, and the lint rule against hardcoded text.
 - [ ] **3.2 Taxonomy screens.** SPEC §9.
 - [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2. Table with search and filters; create and edit form with React Hook Form and Zod; colours with quantities and stock adjustment; sale pricing; publish, unpublish, archive; server validation errors shown on fields.
 - [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Per colour. Upload with progress, drag to reorder, set primary, alt text, delete.
@@ -67,11 +67,15 @@ Habits that save usage:
 
 ## Phase 4: Storefront
 
-- [ ] **4.1 Shell and home.** SPEC §8.1, §8.2 (Mobile navigation). Layout, header, footer, sticky bottom navigation on phones, design tokens, home page sections, static pages as placeholders.
+- [ ] **4.1 Shell and home.** SPEC §8.1, §8.2 (Mobile navigation), §16.1, §16.2. Layout, header, footer, sticky bottom navigation on phones, design tokens, home page sections, static pages as placeholders. Language routing, message files, translation hook and its server equivalent, and the header switcher, with only English enabled.
 - [ ] **4.2 Listing.** SPEC §8.1, §8.2. Product cards with colour swatches, filters and sort in URL params, pagination, empty states. Mobile filter drawer.
 - [ ] **4.3 Detail page.** SPEC §8.2. Colour picker synced to `?colour=`, gallery with zoom, price and badges, details, similar sarees, sold-out and reserved states per colour.
 - [ ] **4.4 SEO and cache refresh.** SPEC §8.3, §8.4. Metadata, Open Graph, JSON-LD, sitemap, robots, `/api/revalidate`, and the backend webhook fired after commit.
   *Done when:* a link-preview debugger shows image, title, and price, and editing a product in admin updates the storefront within seconds.
+- [ ] **4.5 Languages, backend.** SPEC §6 (translation tables), §7.2, §7.3 (Translation), §16.3. Migration, `translation` module with the provider behind an interface, draft endpoint, translations in the product and term endpoints, `?lang=` with English fallback, search in translated names.
+  *Done when:* tests with the fake provider prove that saving works while it is down, changed English marks translations outdated without replacing them, each field falls back by itself, and search finds a saree by its name in each of the four scripts.
+- [ ] **4.6 Languages, screens.** SPEC §9, §16. Translation fields and draft button in the admin product and taxonomy forms, `pnpm i18n:translate` and `pnpm i18n:check` (in CI), language suggestion, fonts per script, `hreflang` and sitemap per language, drafted message files for the four languages. The four stay disabled until reviewed.
+  *Done when:* a missing key or broken placeholder in an enabled language fails CI, and with a language enabled in a test, its pages, switcher, `hreflang` and sitemap are correct.
 
 ## Phase 5: Interest signals
 
@@ -101,10 +105,10 @@ Habits that save usage:
 - [ ] **8.1 Security, accessibility, performance pass.** SPEC §11, §12. Headers, CORS, rate limits, upload checks; keyboard and contrast checks; Lighthouse on mobile.
 - [ ] **8.2 End-to-end tests.** SPEC §12. The four Playwright flows.
 - [ ] **8.3 Deployment.** SPEC §13, §14. Dockerfile, hosting choice, staging and production environments, domains, backups with a restore test, error tracking, uptime checks.
-- [ ] **8.4 Content and launch check.** Real About, Contact, and Privacy text; real products and photos; WhatsApp link previews tested on real phones; remove bootstrap admin variables.
+- [ ] **8.4 Content and launch check.** Review each language's messages and enable the ones that are ready. Real About, Contact, and Privacy text; real products and photos; WhatsApp link previews tested on real phones; remove bootstrap admin variables.
 
 ---
 
 ## After v1
 
-See SPEC §15. Likely first: new-reservation alerts, home page banners, bulk product import. Later: payments and orders, coupons, customer accounts, reviews, mobile app, WhatsApp automation, languages.
+See SPEC §15. Likely first: new-reservation alerts, home page banners, bulk product import. Later: payments and orders, coupons, customer accounts, reviews, mobile app, WhatsApp automation, admin in other languages.

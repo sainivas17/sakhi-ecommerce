@@ -38,6 +38,8 @@ pnpm lint && pnpm typecheck && pnpm test
 pnpm build                      # build both apps
 pnpm format                     # Prettier write
 pnpm gen:api                    # regenerate packages/api-client from OpenAPI
+pnpm i18n:translate             # from slice 4.6: draft other languages from the English messages
+pnpm i18n:check                 # from slice 4.6: missing keys and broken placeholders
 ```
 
 ## Working rules
@@ -54,7 +56,7 @@ pnpm gen:api                    # regenerate packages/api-client from OpenAPI
 
 ## Backend conventions
 
-- Package-by-feature under `com.sareestore`: `product`, `taxonomy`, `media`, `reservation`, `analytics`, `auth`, `settings`, `audit`, `common`.
+- Package-by-feature under `com.sareestore`: `product`, `taxonomy`, `media`, `reservation`, `analytics`, `auth`, `settings`, `audit`, `translation` (slice 4.5), `common`.
 - Thin controllers, transactional services, Spring Data repositories. DTOs are Java records. Never return JPA entities from controllers.
 - Flyway for schema. Never edit an applied migration; add a new one.
 - Errors use RFC 9457 Problem Details with a stable `code` field (see spec §7.1).
@@ -74,5 +76,6 @@ pnpm gen:api                    # regenerate packages/api-client from OpenAPI
 - No barrel files, no feature-to-feature imports, path aliases only. Components live in `Name/Name.tsx`.
 - Every on-screen query has a loading state. No layout shift, no empty state while loading.
 - Format money with one shared helper (paise to `₹12,500`, `en-IN`).
+- No hardcoded user-facing text. It comes from the app's message files through the translation hook, with typed keys (STANDARDS §3.20). Storefront languages: SPEC §16.
 - Accessibility: semantic HTML, visible focus, labelled inputs, alt text on every product image.
 - Tests: Vitest + React Testing Library for logic and components, Playwright for the end-to-end flows in spec §12.

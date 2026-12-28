@@ -38,7 +38,7 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 
 - Controllers only translate HTTP to service calls. No business logic, no transactions.
 - Every request DTO is validated with Jakarta Validation. Every response is a DTO, never an entity.
-- Correct status codes: 200, 201 with `Location`, 202, 204, 400, 401, 403, 404, 409, 429.
+- Correct status codes: 200, 201 with `Location`, 202, 204, 400, 401, 403, 404, 409, 429, and 503 when an outside service we depend on is unavailable.
 - Errors go through the single global handler as Problem Details with a stable `code`. No stack traces or SQL messages reach the client.
 - Every list endpoint is paginated with a capped page size.
 - `/api/v1` is never broken. Additive changes only; breaking changes need `/api/v2`.
@@ -47,7 +47,7 @@ These rules are mandatory. Most are enforced by tooling, so a violation fails th
 ### 2.4 Services and transactions
 
 - `@Transactional` on service methods only. Queries use `readOnly = true`.
-- No network calls (object storage, webhooks, email) inside a database transaction. Publish an event and handle it after commit.
+- No network calls (object storage, webhooks, email, translation) inside a database transaction. Publish an event and handle it after commit.
 - The one event handled inside the transaction is "variant sold out": `reservation` cancels the pending requests synchronously, so stock and reservations commit together (SPEC §5.3).
 - Stock counters (`stock_on_hand`, `stock_reserved`) change only through `InventoryService`, which locks the variant row in the same transaction. No other code writes them.
 - Reservation status changes only through the reservation state machine service, which calls `InventoryService` for any stock change.
@@ -247,7 +247,7 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 - **Modals** use the shared `Modal` and confirm dialog from `packages/ui`. Never hand-roll an overlay. Footer: secondary then primary (danger when destructive), right-aligned. They trap focus, close on `Escape`, and restore focus.
 - **Never `window.confirm`, `alert`, or `prompt`.** Lint forbids them.
 - **Dates:** the API sends instants in UTC. Render them only through the shared date helper, in the viewer's local time. No bare `new Date(value)` formatting and no private `formatDate` per feature. If a date-only field is ever added, it is a calendar date and must be formatted from its own year, month, and day, not shifted by time zone.
-- Display enum values through one shared `toTitleCase()` helper.
+- Display enum values through the message files, with one key per value (§3.20).
 
 ### 3.14 Next.js storefront
 
@@ -255,7 +255,7 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 - No secrets in `NEXT_PUBLIC_*`. Server-only modules are marked so client code cannot import them.
 - All images use the framework image component with explicit sizes and alt text.
 - Every page exports metadata. No client-side fetching for content that can render on the server.
-- User-facing strings for a feature live in one constants module, so they can be translated later.
+- Text comes from the message files (§3.20). Links are built with the locale-aware helper, never with a hand-written language prefix.
 
 ### 3.15 Styling and icons
 
@@ -302,6 +302,16 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 - A feature with non-obvious decisions or gotchas records them in `features/<name>/FEATURE.md`.
 - Code comments stay short (1 to 3 lines). Depth goes in `FEATURE.md`.
 
+### 3.20 Languages (both apps)
+
+- No hardcoded user-facing text, including `aria-label`, `alt`, placeholders, toasts, Zod messages, and page titles. Lint-enforced. Text entered by staff or customers is data and is shown as it is.
+- Text comes from the app's message files through the translation hook, or its server equivalent in Server Components. Keys are typed.
+- Add new keys to the English file only. The other languages are filled by `pnpm i18n:translate` and then reviewed.
+- One message is one full sentence with placeholders. Never join translated pieces, and use the plural form of the message format for counts.
+- `packages/ui` has no text of its own: components take it as props.
+- Dates go through the shared helper in the page's language. Prices always use the shared money helper, in `en-IN` format.
+- Layouts must allow for longer words and taller scripts: no fixed heights on text.
+
 ## 4. How the rules are enforced
 
 | Stage | What runs |
@@ -310,7 +320,7 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 | Pre-commit hook | Format and lint staged files; commitlint on the message |
 | Backend build (`./mvnw verify`) | Spotless check, static analysis, unit and integration tests, ArchUnit rules, JaCoCo gate |
 | Frontend (`pnpm lint && pnpm typecheck && pnpm test`) | ESLint with zero warnings, strict typecheck, Vitest with coverage gate |
-| CI on every pull request | All of the above, builds, API client freshness check, dependency and secret scans, bundle-size check |
+| CI on every pull request | All of the above, builds, API client freshness check, `pnpm i18n:check`, dependency and secret scans, bundle-size check |
 | Repository settings | `main` is protected: pull request and green CI required |
 
 ## 5. Frontend pre-merge checklist
@@ -330,4 +340,5 @@ Every query whose result renders on screen needs a signalled loading state. Cont
 - [ ] Icons in their own files; modals on the shared components; no native dialogs.
 - [ ] Keyboard operable, labelled, semantic, not colour-only.
 - [ ] Dates rendered through the shared helper.
+- [ ] No hardcoded text; new keys added to the English message file.
 - [ ] Lint clean without suppressions; behaviour checked in a browser, not only by the gate.
