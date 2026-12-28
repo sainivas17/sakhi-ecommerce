@@ -3,7 +3,7 @@
 -- The image files do not exist until slice 2.1, so pictures are broken until then.
 
 insert into term (id, type, name, slug, sort_order, colour_hex, created_at, updated_at)
-select gen_random_uuid(), type, name, slug, sort_order, colour_hex, now(), now()
+select uuidv7(), type, name, slug, sort_order, colour_hex, now(), now()
 from (values
     ('CATEGORY', 'Silk', 'silk', 1, null),
     ('CATEGORY', 'Cotton', 'cotton', 2, null),
@@ -24,7 +24,7 @@ on conflict do nothing;
 insert into product (id, code, slug, name, description, category_id, fabric_id, length_meters,
                      has_blouse_piece, care_instructions, visibility, is_featured, published_at,
                      sold_out_at, created_at, updated_at)
-select gen_random_uuid(), seed.code, seed.slug, seed.name, seed.description, category.id, fabric.id,
+select uuidv7(), seed.code, seed.slug, seed.name, seed.description, category.id, fabric.id,
        seed.length_meters, true, seed.care, seed.visibility, seed.is_featured,
        case when seed.visibility = 'PUBLISHED' then now() end,
        case when seed.is_sold_out then now() end, now(), now()
@@ -51,7 +51,7 @@ on conflict do nothing;
 -- The held pieces have no reservations behind them until slice 6.1 adds that table and its seed.
 insert into product_variant (id, product_id, colour_id, code, mrp_paise, sale_price_paise, sale_label,
                              stock_on_hand, stock_reserved, sort_order, created_at, updated_at)
-select gen_random_uuid(), product.id, colour.id, seed.code, seed.mrp, seed.sale_price,
+select uuidv7(), product.id, colour.id, seed.code, seed.mrp, seed.sale_price,
        seed.sale_label, seed.on_hand, seed.reserved, seed.sort_order, now(), now()
 from (values
     ('SR-9001', 'red', 'SR-9001-RED', 1850000, 1600000, 'Festive offer', 5, 1, 1),
@@ -81,7 +81,7 @@ on conflict do nothing;
 -- One primary image for every seeded colour of a published product.
 insert into product_image (id, variant_id, storage_key, width, height, bytes, content_type, alt_text,
                            sort_order, is_primary, created_at, updated_at)
-select gen_random_uuid(), variant.id, 'seed/' || lower(variant.code) || '.jpg', 1200, 1600, 250000,
+select uuidv7(), variant.id, 'seed/' || lower(variant.code) || '.jpg', 1200, 1600, 250000,
        'image/jpeg', product.name || ' saree in ' || lower(colour.name), 0, true, now(), now()
 from product_variant variant
 join product on product.id = variant.product_id

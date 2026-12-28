@@ -152,11 +152,16 @@ A scheduled job runs every 5 minutes and expires overdue `PENDING` and `CONFIRME
 
 All tables have `id uuid` primary key (except `event`), `created_at`, and `updated_at` as `timestamptz`. Money is `bigint` paise.
 
+- **Ids** are UUID version 7, so new rows are added at the end of the primary key index. They reveal when a row was created, so anything that grants access stays fully random: refresh tokens and `reservation.public_token`.
+- **Foreign keys** each have an index that starts with their columns; Postgres does not create these. Other indexes are added only for a known query.
+- Both rules apply to every table below except `event`, and to later ones, including translation tables.
+
 **admin_user**: `email` (unique, lowercased), `password_hash`, `name`, `role` (`OWNER`, `STAFF`), `is_active`, `last_login_at`.
 
 **refresh_token**: `admin_user_id` FK, `token_hash` (unique), `expires_at`, `revoked_at`, `user_agent`, `family_id uuid` (not null), `family_started_at` (not null), `rotated_from_id` FK refresh_token (nullable).
 - Each login starts a new family. Every rotated token keeps its `family_id` and `family_started_at`; `rotated_from_id` is the token it replaced.
 - At most one unrevoked token per family (partial unique index on `family_id` where `revoked_at is null`).
+- Indexes: `admin_user_id`, `rotated_from_id`.
 
 **term** (admin-managed filter values): `type` (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`), `name`, `slug`, `sort_order`, `is_active`, `colour_hex` (only for `COLOUR`). Unique on (`type`, `slug`).
 
@@ -166,7 +171,7 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 - `length_meters numeric(4,2)`, `has_blouse_piece boolean`, `care_instructions`
 - `visibility`, `is_featured`, `published_at`, `sold_out_at`
 - `internal_notes` (never public), `version` (optimistic lock)
-- Indexes: (`visibility`, `published_at desc`), `category_id`; trigram or full-text index on `name` + `code` for search.
+- Indexes: (`visibility`, `published_at desc`), `category_id`, `fabric_id`; trigram or full-text index on `name` + `code` for search.
 
 **product_variant** (one colour of a design)
 - `product_id` FK, `colour_id` FK term, `code` (unique)
@@ -177,32 +182,35 @@ All tables have `id uuid` primary key (except `event`), `created_at`, and `updat
 - Check: `stock_reserved >= 0 and stock_reserved <= stock_on_hand`.
 - Indexes: `colour_id`, `mrp_paise`.
 
-**product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both. Colours come from variants, not from here.
+**product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both, plus an index on `term_id`. Colours come from variants, not from here.
 
-**product_image**: `variant_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index).
+**product_image**: `variant_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index), plus a full index on `variant_id`.
 
 **reservation**
 - `reference` (unique, 6 characters, human-friendly, no ambiguous letters)
-- `public_token uuid` (unique, unguessable; lets the shopper view or cancel without login)
+- `public_token uuid` (unique, unguessable, so random and never version 7; lets the shopper view or cancel without login)
 - `variant_id` FK, `quantity int not null default 1` (check `> 0`), `customer_name`, `customer_phone` (E.164), `customer_note`
 - `status`, `source` (`ONLINE`, `WHATSAPP`, `PHONE`, `WALK_IN`)
 - `hold_expires_at`, `pending_expires_at`
 - `confirmed_at`, `completed_at`, `cancelled_at`, `cancel_reason`, `cancelled_by` (`ADMIN`, `CUSTOMER`, `SYSTEM`)
 - `handled_by_admin_id` FK, `admin_notes`
 - Partial unique index on (`variant_id`, `customer_phone`) where `status in ('PENDING','CONFIRMED')`.
-- Indexes: (`status`, `created_at desc`), (`variant_id`, `status`), `customer_phone`.
+- Indexes: (`status`, `created_at desc`), (`variant_id`, `status`), `customer_phone`, `handled_by_admin_id`.
 
 **sale** (one row per sale; the source for sales analytics)
 - `variant_id` FK, `reservation_id` FK (nullable, unique), `quantity` (check `> 0`), `unit_price_paise`
 - `channel` (`ONLINE_RESERVATION`, `WHATSAPP`, `PHONE`, `WALK_IN`, `OTHER`), `sold_at`, `recorded_by_admin_id` FK
 - `voided_at`, `voided_by_admin_id` FK, `void_reason`
-- Indexes: `sold_at`, `variant_id`.
+- Indexes: `sold_at`, `variant_id`, `recorded_by_admin_id`, `voided_by_admin_id`.
 
 **event** (analytics, append-only): `id bigserial`, `type`, `product_id` (nullable), `variant_id` (nullable), `visitor_id uuid`, `occurred_at`, `received_at`, `path`, `referrer_host`, `utm_source`, `device` (`MOBILE`, `TABLET`, `DESKTOP`). Indexes: (`product_id`, `occurred_at`), (`type`, `occurred_at`). No IP addresses stored.
+- `product_id` and `variant_id` are plain ids, not foreign keys: this table gets the most writes, and a foreign key would add a check and an index to each one. An event with a `variant_id` always has its `product_id` too (check: `variant_id is null or product_id is not null`).
+- For an event with a `variantId`, the backend fills in `product_id` from the variant. If the browser sent a different `productId`, the variant's real one wins. All variants in a request are looked up with one query, not one per event.
+- The "has this colour any events?" check before deleting a variant (§5.1) filters by `product_id` and `variant_id` together, so it uses the (`product_id`, `occurred_at`) index.
 
 **store_settings** (single row): `store_name`, `whatsapp_number` (E.164), `contact_phone`, `address`, `hold_hours` (default 48), `pending_expiry_hours` (default 72), `sold_visible_days` (default 7), `max_active_reservations_per_phone` (default 3).
 
-**audit_log**: `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `before jsonb`, `after jsonb`, `created_at`.
+**audit_log**: `admin_user_id` (nullable for system), `action`, `entity_type`, `entity_id`, `before jsonb`, `after jsonb`, `created_at`. Indexes: `admin_user_id`, (`entity_type`, `entity_id`, `created_at`).
 
 ## 7. API
 
@@ -424,6 +432,7 @@ Profiles: `local`, `test`, `prod`. Keep `.env.example` files current.
 - **Admin:** static hosting (Cloudflare Pages).
 - **Storefront:** a host that runs Next.js server rendering (Vercel, or Cloudflare via the OpenNext adapter). Check current support and pricing before choosing.
 - **Backend:** a container host with managed PostgreSQL. Ship a Dockerfile.
+- **PostgreSQL version:** the same major version everywhere: `docker-compose.yml`, Testcontainers, and production. Currently 18. Upgrade all three together.
 - Staging environment before production. Migrations run on deploy.
 
 ## 15. Future scope (keep the door open)
