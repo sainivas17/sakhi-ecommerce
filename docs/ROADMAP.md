@@ -45,8 +45,9 @@ Habits that save usage:
   *Done when:* migration applies cleanly, repository tests pass, and tests prove the database rejects reserved stock above stock on hand, a duplicate colour on one product, and a second primary image on one variant.
 - [x] **1.2 Admin auth.** SPEC §7.3 (Auth), §11. Login, refresh with rotation and reuse detection, logout, me. Bootstrap admin. Role checks. Login rate limit.
   *Done when:* tests cover success, wrong password, expired token, rotated-token reuse, and role denial.
-- [ ] **1.3 Taxonomy.** SPEC §6 (term), §7.2, §7.3. Admin CRUD and public `GET /taxonomy`.
-- [ ] **1.4 Products, admin side.** SPEC §5.1, §5.2, §7.3 (Products; Colours and stock, without mark-sold and sales). Create, update with optimistic locking, colours, `InventoryService` with `adjust-stock`, derived availability, publish rules, archive, code and slug generation, audit log.
+- [ ] **1.3 Taxonomy.** SPEC §5.2, §6 (term, product, product_variant), §7.2, §7.3. Admin CRUD and public `GET /taxonomy`. Two new term types, `SALE_LABEL` and `CARE`. New migration: allow both types, replace `product_variant.sale_label` with `sale_label_id` and `product.care_instructions` with `care_id`, both foreign keys with an index. Text already in the old columns becomes terms, so nothing is lost. Update the entities and the local seed data.
+  *Done when:* tests cover CRUD for all six types, blocked deletion of a term in use (including as a sale label or care option), the public list leaving out sale labels and care, 401 and 403, and the migration converting existing text.
+- [ ] **1.4 Products, admin side.** SPEC §5.1, §5.2, §7.3 (Products; Colours and stock, without mark-sold and sales). Create, update with optimistic locking, colours, `InventoryService` with `adjust-stock`, derived availability, publish rules, archive, code and slug generation, audit log. Sale label and care are sent as term ids.
   *Done when:* tests cover publish validation, immutability of codes and slug, version conflicts, every availability case in §5.1, and rejected stock adjustments.
 - [ ] **1.5 Products, public side.** SPEC §5.1, §5.2, §7.2. List with filters, sort, pagination, search; detail; similar; lookup; sitemap; `GET /store`. Computed price fields.
   *Done when:* tests prove drafts, archived products, inactive colours, and piece counts never leak, each product appears once in a listing, the colour filter picks the matching colour, and sold-out visibility rules hold.
@@ -61,7 +62,7 @@ Habits that save usage:
 
 - [ ] **3.1 Shell and auth.** SPEC §9, §16.2. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns. English message file, translation hook with typed keys, and the lint rule against hardcoded text.
 - [ ] **3.2 Taxonomy screens.** SPEC §9.
-- [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2. Table with search and filters; create and edit form with React Hook Form and Zod; colours with quantities and stock adjustment; sale pricing; publish, unpublish, archive; server validation errors shown on fields.
+- [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2. Table with search and filters; create and edit form with React Hook Form and Zod; colours with quantities and stock adjustment; sale pricing; adding a sale label or care option from within the form; publish, unpublish, archive; server validation errors shown on fields.
 - [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Per colour. Upload with progress, drag to reorder, set primary, alt text, delete.
 - [ ] **3.5 (review) Admin review.** Ask Claude to review Phases 1 to 3 against the spec for security, consistency, and missing tests. Fix what it finds.
 
@@ -72,7 +73,7 @@ Habits that save usage:
 - [ ] **4.3 Detail page.** SPEC §8.2. Colour picker synced to `?colour=`, gallery with zoom, price and badges, details, similar sarees, sold-out and reserved states per colour.
 - [ ] **4.4 SEO and cache refresh.** SPEC §8.3, §8.4. Metadata, Open Graph, JSON-LD, sitemap, robots, `/api/revalidate`, and the backend webhook fired after commit.
   *Done when:* a link-preview debugger shows image, title, and price, and editing a product in admin updates the storefront within seconds.
-- [ ] **4.5 Languages, backend.** SPEC §6 (translation tables), §7.2, §7.3 (Translation), §16.3. Migration, `translation` module with the provider behind an interface, draft endpoint, translations in the product and term endpoints, `?lang=` with English fallback, search in translated names.
+- [ ] **4.5 Languages, backend.** SPEC §6 (translation tables), §7.2, §7.3 (Translation), §16.3. First choose the translation provider: compare the candidates on real saree descriptions in all four languages, have someone who reads each language judge the results, and wait for approval. Then: migration, `translation` module with the provider behind an interface, draft endpoint, translations in the product and term endpoints, `?lang=` with English fallback, search in translated names.
   *Done when:* tests with the fake provider prove that saving works while it is down, changed English marks translations outdated without replacing them, each field falls back by itself, and search finds a saree by its name in each of the four scripts.
 - [ ] **4.6 Languages, screens.** SPEC §9, §16. Translation fields and draft button in the admin product and taxonomy forms, `pnpm i18n:translate` and `pnpm i18n:check` (in CI), language suggestion, fonts per script, `hreflang` and sitemap per language, drafted message files for the four languages. The four stay disabled until reviewed.
   *Done when:* a missing key or broken placeholder in an enabled language fails CI, and with a language enabled in a test, its pages, switcher, `hreflang` and sitemap are correct.

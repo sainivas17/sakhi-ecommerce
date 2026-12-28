@@ -100,7 +100,8 @@ Rules:
 
 ### 5.2 Pricing
 
-- Prices live on the variant, so each colour can cost a different amount or have its own sale: `mrp_paise` (required), `sale_price_paise`, `sale_label`, `sale_starts_at`, `sale_ends_at` (optional).
+- Prices live on the variant, so each colour can cost a different amount or have its own sale: `mrp_paise` (required), `sale_price_paise`, `sale_label_id`, `sale_starts_at`, `sale_ends_at` (optional).
+- The sale label is chosen from a managed list (terms of type `SALE_LABEL`, such as "Festive offer"), not typed freely, so each label is translated once.
 - A sale is active when `sale_price_paise` is set, is lower than MRP, and now is inside the window (open-ended if a bound is null).
 - `effectivePricePaise` and `discountPercent` are computed per variant by the backend and returned in DTOs. Frontends never compute them.
 - **Product price range:** `minPricePaise` and `maxPricePaise` are the lowest and highest effective prices across active variants that are not `SOLD_OUT` (across all active variants when everything is sold out).
@@ -165,24 +166,27 @@ All tables have `id uuid` primary key (except `event`, and `product_term` and th
 - At most one unrevoked token per family (partial unique index on `family_id` where `revoked_at is null`).
 - Indexes: `admin_user_id`, `rotated_from_id`.
 
-**term** (admin-managed filter values): `type` (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`), `name`, `slug`, `sort_order`, `is_active`, `colour_hex` (only for `COLOUR`). Unique on (`type`, `slug`).
+**term** (admin-managed lists): `type` (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`, `SALE_LABEL`, `CARE`), `name`, `slug`, `sort_order`, `is_active`, `colour_hex` (only for `COLOUR`). Unique on (`type`, `slug`).
+- The first four types are filters on the storefront. `SALE_LABEL` and `CARE` are only shown on a saree.
+- A deactivated term is no longer offered for new choices. Sarees that already use it keep showing it.
 
 **product** (one design)
 - `code` (unique), `slug` (unique), `name`, `description`
 - `category_id` FK term (required to publish), `fabric_id` FK term (optional)
-- `length_meters numeric(4,2)`, `has_blouse_piece boolean`, `care_instructions`
+- `length_meters numeric(4,2)`, `has_blouse_piece boolean`
+- `care_id` FK term (type `CARE`, optional). Anything unusual goes in the description
 - `visibility`, `is_featured`, `published_at`, `sold_out_at`
 - `internal_notes` (never public), `version` (optimistic lock)
-- Indexes: (`visibility`, `published_at desc`), `category_id`, `fabric_id`; trigram or full-text index on `name` + `code` for search.
+- Indexes: (`visibility`, `published_at desc`), `category_id`, `fabric_id`, `care_id`; trigram or full-text index on `name` + `code` for search.
 
 **product_variant** (one colour of a design)
 - `product_id` FK, `colour_id` FK term, `code` (unique)
-- `mrp_paise` (not null, check `> 0`), `sale_price_paise` (check: null, or `> 0` and below `mrp_paise`), `sale_label`, `sale_starts_at`, `sale_ends_at`
+- `mrp_paise` (not null, check `> 0`), `sale_price_paise` (check: null, or `> 0` and below `mrp_paise`), `sale_label_id` FK term (type `SALE_LABEL`, optional), `sale_starts_at`, `sale_ends_at`
 - `stock_on_hand int not null default 0`, `stock_reserved int not null default 0`
 - `is_active`, `sort_order`, `version` (optimistic lock for ordinary edits)
 - Unique on (`product_id`, `colour_id`).
 - Check: `stock_reserved >= 0 and stock_reserved <= stock_on_hand`.
-- Indexes: `colour_id`, `mrp_paise`.
+- Indexes: `colour_id`, `sale_label_id`, `mrp_paise`.
 
 **product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both, plus an index on `term_id`. Colours come from variants, not from here.
 
@@ -238,7 +242,7 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/store` | Store name, WhatsApp number, contact details |
-| GET | `/taxonomy` | Active terms grouped by type |
+| GET | `/taxonomy` | Active filter terms (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`) grouped by type |
 | GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q` (matches the code, and the name in English or any translation). Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching colour |
 | GET | `/products/{slug}` | Full detail |
 | GET | `/products/{slug}/similar` | Up to 8, same category, nearest price, available first |
@@ -252,6 +256,7 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `minPricePaise`, `maxPricePaise`, `availability`, `colours [{slug, name, hex, availability}]`, `displayVariant {id, colourSlug, mrpPaise, effectivePricePaise, discountPercent, saleLabel, primaryImage {url, width, height, alt}}`. The product and each colour also carry `nameEn`, the English name, for WhatsApp messages to the shop (§16.1).
 `displayVariant` is a variant matching the active colour, price, and on-sale filters (available first, then `sort_order`). With no such filter it is the first available variant by `sort_order`, or the first variant when none is available.
 Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colour {slug, name, hex}, mrpPaise, effectivePricePaise, discountPercent, saleLabel, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
+`saleLabel` and `careInstructions` are the text of the chosen term in the requested language, not an id.
 
 ### 7.3 Admin endpoints (`/api/v1/admin`, Bearer token)
 
@@ -274,10 +279,11 @@ Sessions (all times are typed configuration):
 - `GET /products` (all visibilities; filters: `visibility`, `availability`, `category`, `q` by name or code; paginated)
 - `POST /products`, `GET /products/{id}`, `PUT /products/{id}` (sends `version`)
 - `POST /products/{id}/publish`, `/unpublish`, `/archive`
+- Requests send term ids: `categoryId?` (needed to publish), `fabricId?`, `careId?`, `occasionIds`. An id of the wrong term type is 400 `VALIDATION_FAILED`
 - Create, read and update include `translations [{locale, name?, description?, origin, isOutdated}]` (`isOutdated` is read-only; from slice 4.5)
 
 **Colours and stock**
-- `POST /products/{id}/variants` `{colourId, initialQuantity, mrpPaise, salePricePaise?, saleLabel?, saleStartsAt?, saleEndsAt?}`, `PUT /variants/{variantId}` (price and sale fields, `isActive`, `version`) (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
+- `POST /products/{id}/variants` `{colourId, initialQuantity, mrpPaise, salePricePaise?, saleLabelId?, saleStartsAt?, saleEndsAt?}`, `PUT /variants/{variantId}` (price and sale fields, `isActive`, `version`) (colour editable until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
 - `PUT /products/{id}/pricing` (price and sale fields; writes the same values to every variant in one transaction)
 - `DELETE /variants/{variantId}` (only when it has no reservations, sales, or events)
 - `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?}`
@@ -293,7 +299,7 @@ Sessions (all times are typed configuration):
 - `DELETE /variants/{variantId}/images/{imageId}`
 - Limits: JPEG, PNG, WebP; 8 MB each; 8 images per colour.
 
-**Taxonomy:** `GET/POST /terms`, `PUT /terms/{id}`, `DELETE /terms/{id}` (blocked if in use; deactivate instead). Terms include `translations [{locale, name, origin, isOutdated}]` (from slice 4.5).
+**Taxonomy:** `GET/POST /terms` (all six types; filter: `type`), `PUT /terms/{id}`, `DELETE /terms/{id}` (blocked if in use; deactivate instead). Terms include `translations [{locale, name, origin, isOutdated}]` (from slice 4.5).
 
 **Translation (slice 4.5):** `POST /translations/draft` `{texts: [{key, text}], locales: []}` → `{drafts: [{key, locale, text}]}`. Returns machine drafts and saves nothing. 503 `TRANSLATION_UNAVAILABLE` when the provider is down or too slow, 429 `RATE_LIMITED` over the limit.
 
@@ -369,12 +375,12 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 | `/login` | Email and password |
 | `/` | Dashboard: new requests, holds expiring today, counts by availability, top sarees this week |
 | `/products` | Table with search by name or code, filters, quick status |
-| `/products/new`, `/products/$id` | Form: details, taxonomy, publish controls. Pricing: "Same price for all colours" switch, on by default. Colours section: add a colour, set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text). Translations: name and description per language, with a button that fills in drafts (§16.3) |
+| `/products/new`, `/products/$id` | Form: details, taxonomy, care, publish controls. Sale label and care are picked from lists, and a new one can be added in a small dialog without leaving the form or losing what was typed. Pricing: "Same price for all colours" switch, on by default. Colours section: add a colour, set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text). Translations: name and description per language, with a button that fills in drafts (§16.3) |
 | `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, free pieces, and waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
 | `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
 | `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
 | `/analytics` | Overview chart, product table, sales by channel, inventory, insights |
-| `/taxonomy` | Manage categories, fabrics, colours, occasions, and their translated names |
+| `/taxonomy` | Manage categories, fabrics, colours, occasions, sale labels, care options, and their translated names |
 | `/settings` | Store settings (OWNER) |
 | `/users` | Admin users (OWNER) |
 
@@ -512,15 +518,15 @@ Text written by developers: labels, buttons, headings, errors, accessibility lab
 - `pnpm i18n:check` runs in CI. Missing keys and broken placeholders fail for enabled languages. For disabled languages, and for reviewed keys whose English has since changed, it only reports them.
 - A language is enabled only after its messages are reviewed.
 
-### 16.3 Saree and filter text
+### 16.3 Saree and term text
 
-Text written by staff: product names and descriptions, and term names.
+Text written by staff: product names and descriptions, and term names. Sale labels and care instructions are terms, so `term_translation` covers them too.
 
 - **Drafting:** the form sends the English text to `POST /translations/draft`, fills the translation fields with the result, and saves nothing. Staff edit, then save as usual.
 - **Origin:** a draft saved unchanged is `MACHINE`. Editing a translation makes it `HUMAN`.
 - **Outdated:** when the English text changes, existing translations are marked `is_outdated`, except those changed in the same save. They are never replaced silently. The admin form points them out, and the storefront keeps showing them until staff update them.
 - **Reading:** public endpoints return the text for `?lang=` and fall back to English for each missing field.
 - **Search:** matches the English name and the translated names.
-- **Still English in every language:** sale labels, care instructions, image alt text, and the store's name and address.
+- **Still English in every language:** image alt text, and the store's name and address.
 - **Provider:** the backend's `translation` module hides it behind an interface, with a timeout, a rate limit and a fake for tests. The call is made outside any database transaction. Saving a saree never calls it, so saving works when the provider is down.
 - `product_translation` belongs to the `product` feature and `term_translation` to `taxonomy`. The `translation` module stores nothing.
