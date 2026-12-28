@@ -1,0 +1,21 @@
+package com.sareestore.product.domain;
+
+import jakarta.persistence.Embeddable;
+import java.time.Instant;
+
+/**
+ * Price and optional sale of one colour, in paise (SPEC §5.2). A null sale bound means the sale is
+ * open-ended on that side.
+ */
+@Embeddable
+public record VariantPricing(
+    long mrpPaise,
+    Long salePricePaise,
+    String saleLabel,
+    Instant saleStartsAt,
+    Instant saleEndsAt) {
+
+  public static VariantPricing withoutSale(long mrpPaise) {
+    return new VariantPricing(mrpPaise, null, null, null, null);
+  }
+}

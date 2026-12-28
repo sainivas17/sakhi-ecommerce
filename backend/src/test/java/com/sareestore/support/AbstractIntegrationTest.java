@@ -1,5 +1,7 @@
 package com.sareestore.support;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,5 +17,12 @@ import org.springframework.test.context.ActiveProfiles;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(PostgresTestcontainersConfiguration.class)
-public abstract class AbstractIntegrationTest {}
+@Import({PostgresTestcontainersConfiguration.class, TestClockConfiguration.class})
+public abstract class AbstractIntegrationTest {
+
+  /** The clock is shared by every test in the cached context. */
+  @BeforeEach
+  void resetClock(@Autowired MutableClock clock) {
+    clock.reset();
+  }
+}

@@ -5,3 +5,6 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/sareestore}
     username: ${DATABASE_USER:sareestore}
     password: ${DATABASE_PASSWORD:sareestore}
+  flyway:
+    # Adds the sample catalogue. No other profile may list the seed folder.
+    locations: classpath:db/migration,classpath:db/seed/local
