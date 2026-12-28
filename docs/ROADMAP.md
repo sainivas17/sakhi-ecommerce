@@ -47,7 +47,7 @@ Habits that save usage:
   *Done when:* tests cover success, wrong password, expired token, rotated-token reuse, and role denial.
 - [x] **1.3 Taxonomy.** SPEC §5.2, §6 (term, product, product_variant), §7.2, §7.3. Admin CRUD, reordering, name search and public `GET /taxonomy`. `STAFF` can view and create; only `OWNER` can change or delete. Every change is audit-logged. Two new term types, `SALE_LABEL` and `CARE`. New migration: allow both types, replace `product_variant.sale_label` with `sale_label_id` and `product.care_instructions` with `care_id`, both foreign keys with an index. Text already in the old columns becomes terms, so nothing is lost. Update the entities and the local seed data.
   *Done when:* tests cover CRUD for all six types, blocked deletion of a term in use (including as a sale label or care option), reordering, the audit entries, the public list leaving out sale labels and care, 401 and 403, both roles, and the migration converting existing text.
-- [ ] **1.4 Products, admin side.** SPEC §5.1, §5.2, §6 (product_variant, product_variant_colour), §7.3 (Products; Colours and stock, without mark-sold and sales). Create, update with optimistic locking, colours, `InventoryService` with `adjust-stock`, derived availability, publish rules, archive, code and slug generation, audit log. Sale label and care are sent as term ids. Variants with 1 to 5 ordered colours: new migration that replaces `product_variant.colour_id` with `product_variant_colour` and `colour_key` and converts existing rows. Update the entities and the local seed data.
+- [x] **1.4 Products, admin side.** SPEC §5.1, §5.2, §6 (product_variant, product_variant_colour), §7.3 (Products; Colours and stock, without mark-sold and sales). Create, update with optimistic locking, colours, `InventoryService` with `adjust-stock`, derived availability, publish rules, archive, code and slug generation, audit log. Sale label and care are sent as term ids. Variants with 1 to 5 ordered colours: new migration that replaces `product_variant.colour_id` with `product_variant_colour` and `colour_key` and converts existing rows. Update the entities and the local seed data.
   *Done when:* tests cover publish validation, immutability of codes and slug, version conflicts, every availability case in §5.1, rejected stock adjustments, 1 and 5 colours accepted but 0, 6 and repeated ones rejected, a duplicate `colour_key` on one product rejected, the same colours in a different order accepted, a variant code already in use returning 409, code and `colour_key` following the colour order, and the migration converting existing rows.
 - [ ] **1.5 Products, public side.** SPEC §5.1, §5.2, §7.2. List with filters, sort, pagination, search; detail; similar; lookup; sitemap; `GET /store`. Computed price fields.
   *Done when:* tests prove drafts, archived products, inactive colours, and piece counts never leak, each product appears once in a listing, the colour filter matches any of a variant's colours and picks the matching variant, values within one filter combine with OR and different filters with AND, colour, price and on-sale match on the same variant, colours come back in order, and sold-out visibility rules hold.
@@ -56,7 +56,8 @@ Habits that save usage:
 ## Phase 2: Images
 
 - [ ] **2.1 Image upload.** SPEC §7.3 (Images), §11. Images belong to a colour (variant). Presigned upload URL, confirm with server-side checks, alt text, primary, reorder, delete. MinIO locally, S3-compatible config for production.
-  *Done when:* integration tests run against MinIO in Testcontainers and limits are enforced.
+  Also from slice 1.4: deleting the last photo of an active colour on a published saree is rejected (409 `PRODUCT_NOT_PUBLISHABLE`), and so is an edit that removes its last alt text. Deleting a colour must also delete its stored files, after commit; until then only the image rows go.
+  *Done when:* integration tests run against MinIO in Testcontainers, limits are enforced, and the last photo of an active colour on a published saree cannot be deleted.
 
 ## Phase 3: Admin app
 
@@ -80,13 +81,13 @@ Habits that save usage:
 
 ## Phase 5: Interest signals
 
-- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`.
+- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has events (SPEC §5.1).
 - [ ] **5.2 Wishlist.** SPEC §8.2. Persisted store of variant ids, heart button, `/wishlist` page hydrated by lookup, events.
 - [ ] **5.3 Share and WhatsApp.** SPEC §8.2. Share button, "I'm interested on WhatsApp", "Send my wishlist on WhatsApp", events. Unit tests for the message builder.
 
 ## Phase 6: Reservations
 
-- [ ] **6.1 Reservation backend.** SPEC §5.3, §6 (reservation, sale), §7.2, §7.3 (Reservations), §11. Migration, state machine service using `InventoryService` with variant row locking, public and admin endpoints, anti-abuse rules, phone normalisation, audit log.
+- [ ] **6.1 Reservation backend.** SPEC §5.3, §6 (reservation, sale), §7.2, §7.3 (Reservations), §11. Migration, state machine service using `InventoryService` with product and variant row locking (SPEC §5.3), public and admin endpoints, anti-abuse rules, phone normalisation, audit log. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has reservations or sales (SPEC §5.1).
   *Done when:* every row of the §5.3 table has a test, invalid transitions return 409, and the concurrency test passes.
 - [ ] **6.2 Expiry and cascades.** SPEC §5.3, §5.4. Scheduled expiry job, cancel pending when a colour sells out, `mark-sold`, sales list, and void-sale endpoints.
   *Done when:* tests use a controllable clock to prove expiry and idempotency.

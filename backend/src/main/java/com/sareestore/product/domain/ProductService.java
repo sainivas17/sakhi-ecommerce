@@ -28,6 +28,7 @@ public class ProductService {
   private final ProductLocks productLocks;
   private final CatalogueWrites catalogueWrites;
   private final TermChoices termChoices;
+  private final PublishRules publishRules;
   private final AuditService auditService;
 
   ProductService(
@@ -36,12 +37,14 @@ public class ProductService {
       ProductLocks productLocks,
       CatalogueWrites catalogueWrites,
       TermChoices termChoices,
+      PublishRules publishRules,
       AuditService auditService) {
     this.productRepository = productRepository;
     this.productVariantRepository = productVariantRepository;
     this.productLocks = productLocks;
     this.catalogueWrites = catalogueWrites;
     this.termChoices = termChoices;
+    this.publishRules = publishRules;
     this.auditService = auditService;
   }
 
@@ -90,6 +93,7 @@ public class ProductService {
    *
    * @param version the version the admin started from
    * @throws StaleVersionException if the product changed since then
+   * @throws ProductNotPublishableException if a published product would become incomplete
    */
   @Transactional
   public ProductWithVariants update(
@@ -109,6 +113,7 @@ public class ProductService {
     if (codeChanges) {
       current.variants().forEach(ProductVariant::followProductCode);
     }
+    publishRules.requireStillComplete(current);
     catalogueWrites.flush();
     Map<String, Object> after = AuditSnapshots.of(product);
     if (!after.equals(before)) {

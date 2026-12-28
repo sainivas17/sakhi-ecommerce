@@ -56,6 +56,27 @@ final class AuditSnapshots {
     return values;
   }
 
+  static Map<String, Object> stockOf(int stockOnHand) {
+    return Map.of("stockOnHand", stockOnHand);
+  }
+
+  /** The new count and what the admin said about it. */
+  static Map<String, Object> adjusted(int stockOnHand, StockAdjustment adjustment) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("stockOnHand", stockOnHand);
+    values.put("delta", adjustment.delta());
+    values.put("reason", adjustment.reason().name());
+    putText(values, "note", adjustment.note());
+    return values;
+  }
+
+  /** A variant with its pieces on hand, for when it is added or deleted. */
+  static Map<String, Object> withStock(ProductVariant variant) {
+    Map<String, Object> values = of(variant);
+    values.putAll(stockOf(variant.stockOnHand()));
+    return values;
+  }
+
   /** The price of every variant, by variant code. */
   static Map<String, Object> pricesOf(Collection<ProductVariant> variants) {
     Map<String, Object> values = new LinkedHashMap<>();

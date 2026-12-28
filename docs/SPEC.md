@@ -86,6 +86,9 @@ Availability is **derived, never stored or set by hand**:
 
 Rules:
 - Publishing requires: name, code, category, and at least one active variant. Every active variant needs at least one colour, an MRP, and at least one image with alt text. Quantity may be 0.
+- A published product must stay complete: an edit that would break these rules (removing the category, turning off or deleting the last active variant, turning on one without a photo) is rejected with 409 `PRODUCT_NOT_PUBLISHABLE`. Unpublish it first.
+- A variant added to a published product starts turned off, because it has no photos yet.
+- `published_at` is the first publish and is never cleared. Unpublishing makes a published or archived product a draft; an archived one can also be published directly.
 - Product `code` (for example `SR-0142`) is auto-generated from a sequence, editable until first publish, then immutable. Unique.
 - A variant has 1 to 5 different colours, chosen from the `COLOUR` terms and kept in order. The first is the main colour. A print with too many colours to list uses the single term "Multicolour".
 - `colour_key` is the colour slugs in order, joined with `_`, for example `red_gold`. Slugs never contain `_`, so different colours never give the same key. It identifies the variant within its product and in links (§8.2).
@@ -93,9 +96,9 @@ Rules:
 - A variant's colours, `colour_key` and `code` are immutable after first publish. Before that, changing the colours also changes the other two.
 - A product has at most one variant per `colour_key`. More pieces of the same colours means a higher quantity, not another variant. The order counts: Red and Gold (`red_gold`) and Gold and Red (`gold_red`) are different variants. The admin form warns about it (§9) but the backend accepts both.
 - `slug` is generated from name + code, unique, immutable after first publish.
-- **Stock counters change only through `InventoryService`** (§5.3), which locks the variant row. An ordinary product or variant edit never touches them.
-- Admin stock adjustments carry a signed `delta` and a `reason` (`NEW_STOCK`, `COUNT_CORRECTION`, `DAMAGED`, `RETURNED`). An adjustment that would take `stock_on_hand` below `stock_reserved` is rejected. Every adjustment is audit-logged.
-- When a product becomes `SOLD_OUT`, set `sold_out_at`; clear it when stock returns.
+- **Stock counters change only through `InventoryService`** (§5.3), which locks the product and variant rows. An ordinary product or variant edit never touches them.
+- Admin stock adjustments carry `expectedStockOnHand` (the count the admin saw), a signed `delta` and a `reason` (`NEW_STOCK`, `COUNT_CORRECTION`, `DAMAGED`, `RETURNED`). An adjustment that would take `stock_on_hand` below `stock_reserved` is rejected. If the count is no longer the expected one, nothing changes, so a double tap cannot add stock twice. Every adjustment is audit-logged.
+- When a product becomes `SOLD_OUT`, set `sold_out_at`; clear it when stock returns. If it is already sold out at its first publish, `sold_out_at` becomes the publish time.
 - Never hard-delete a product or variant that has reservations, sales, or events. Archive the product or deactivate the variant. A variant with reserved pieces cannot be deactivated.
 - Public API returns only `PUBLISHED` products and their active variants. A `SOLD_OUT` product leaves listings after `sold_visible_days`, but its detail URL still returns 200 with a "Sold out" state and similar sarees. `DRAFT` and `ARCHIVED` return 404.
 - The public API never exposes piece counts, only availability.
@@ -130,7 +133,8 @@ Statuses: `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `EXPIRED`. In the ta
 Example: Red has 5 pieces. One reservation is confirmed, so 4 are free and the site still shows "Available". After five are confirmed it shows "Reserved". After all five are completed it shows "Sold out".
 
 More rules:
-- Every transition that changes stock locks the variant row first (`SELECT ... FOR UPDATE`), then checks and updates the counters in the same transaction.
+- Every stock change, including a transition, first locks the product row and then its variant rows in id order, then checks and updates the counters in the same transaction. The order is the same everywhere, so changes never deadlock. The product lock is needed because `sold_out_at` depends on all its variants: without it, two colours that sell out at the same moment would each miss the other's change.
+- Stock changes do not raise the variant's `version`, and updating `sold_out_at` does not raise the product's, so a sale never makes someone's open edit fail.
 - Confirming needs at least `q` free pieces, otherwise 409 `INSUFFICIENT_STOCK`.
 - A shopper can request only when the product is `PUBLISHED` and the variant is active and `AVAILABLE`. When the variant is `RESERVED`, the storefront shows "Reserved" for that colour and offers the WhatsApp button only.
 - More `PENDING` requests than free pieces can exist for a variant (a waitlist). The admin chooses which to confirm.
@@ -141,7 +145,7 @@ More rules:
 - Invalid transitions return 409 with a stable error code.
 - Every transition, sale, and void writes an audit log row.
 
-Ownership: `InventoryService` (in `product`) owns the variant lock and the counters. The reservation state machine calls it and never writes counters itself. When a variant sells out, `InventoryService` publishes an event that `reservation` handles synchronously inside the same transaction, so the two features do not depend on each other in a circle.
+Ownership: `InventoryService` (in `product`) owns the locks and the counters. The reservation state machine calls it and never writes counters itself. When a variant sells out, `InventoryService` publishes an event that `reservation` handles synchronously inside the same transaction, so the two features do not depend on each other in a circle.
 
 Anti-abuse (there is no login or payment):
 - One active (`PENDING` or `CONFIRMED`) reservation per phone per variant. A repeat request returns the existing one.
@@ -290,16 +294,16 @@ Sessions (all times are typed configuration):
 **Products**
 - `GET /products` (all visibilities; filters: `visibility`, `availability`, `category`, `q` by name or code; paginated)
 - `POST /products`, `GET /products/{id}`, `PUT /products/{id}` (sends `version`)
-- `POST /products/{id}/publish`, `/unpublish`, `/archive`
+- `POST /products/{id}/publish`, `/unpublish`, `/archive`. Publishing an incomplete product is 409 `PRODUCT_NOT_PUBLISHABLE`, with everything missing in `errors: [{field, message}]`
 - Requests send term ids: `categoryId?` (needed to publish), `fabricId?`, `careId?`, `occasionIds`. An id of the wrong term type is 400 `VALIDATION_FAILED`
 - Create, read and update include `translations [{locale, name?, description?, origin, isOutdated}]` (`isOutdated` is read-only; from slice 4.5)
 
 **Colours and stock**
 - `POST /products/{id}/variants` `{colourIds, initialQuantity, mrpPaise, salePricePaise?, saleLabelId?, saleStartsAt?, saleEndsAt?}`, `PUT /variants/{variantId}` (price and sale fields, `isActive`, `version`, and `colourIds` until first publish), `PUT /products/{id}/variants/order` `{variantIds: []}`
 - `colourIds` holds 1 to 5 different `COLOUR` term ids in order, main colour first. A repeated id, or a term of another type, is 400 `VALIDATION_FAILED`. The same colours in the same order as another variant of the product, or colours that give a variant code already in use, are 409 `CONFLICT`
-- `PUT /products/{id}/pricing` (price and sale fields; writes the same values to every variant in one transaction)
+- `PUT /products/{id}/pricing` (price and sale fields; writes the same values to every variant in one transaction, with one audit entry, and raises every variant's `version`)
 - `DELETE /variants/{variantId}` (only when it has no reservations, sales, or events)
-- `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?}`
+- `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?, expectedStockOnHand}`. 409 `CONFLICT` with the current count in `stockOnHand` when it is not the expected one, 409 `INSUFFICIENT_STOCK` when fewer pieces would be left than are held
 - `POST /variants/{variantId}/mark-sold` `{quantity, channel, unitPricePaise?}`
 - `GET /sales` (filters: date range, `productId`, `channel`; paginated), `POST /sales/{id}/void` `{reason}`
 - Admin DTOs include `stockOnHand`, `stockReserved`, and `stockFree`.

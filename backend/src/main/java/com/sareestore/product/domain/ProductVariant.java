@@ -21,8 +21,8 @@ import org.hibernate.annotations.OptimisticLock;
 /**
  * One colour version of a design: 1 to 5 colours in order, with its own code, price and stock.
  *
- * <p>The stock counters have no setters: only {@code InventoryService} (slice 1.4) may change them,
- * under a row lock (SPEC §5.1).
+ * <p>The stock counters have no setters: only {@link InventoryService} may change them, under a row
+ * lock (SPEC §5.3). They do not raise the version, so a sale does not make an open edit fail.
  */
 @Entity
 public class ProductVariant extends BaseEntity {
@@ -45,8 +45,10 @@ public class ProductVariant extends BaseEntity {
 
   @Embedded private VariantPricing pricing;
 
+  @OptimisticLock(excluded = true)
   private int stockOnHand;
 
+  @OptimisticLock(excluded = true)
   private int stockReserved;
 
   @Column(name = "is_active")
@@ -111,8 +113,40 @@ public class ProductVariant extends BaseEntity {
     active = true;
   }
 
+  /**
+   * Hides it from shoppers.
+   *
+   * @throws PiecesHeldException if pieces are held for reservations
+   */
   void deactivate() {
+    if (active) {
+      requireNoPiecesHeld();
+    }
     active = false;
+  }
+
+  void requireNoPiecesHeld() {
+    if (stockReserved > 0) {
+      throw new PiecesHeldException();
+    }
+  }
+
+  /**
+   * Only for {@link InventoryService}.
+   *
+   * @param delta pieces added, or removed when negative
+   * @throws InsufficientStockException if fewer pieces would be left than are held
+   */
+  void changePiecesOnHand(int delta) {
+    int changed = Math.addExact(stockOnHand, delta);
+    if (changed < stockReserved) {
+      throw new InsufficientStockException(stockOnHand, stockReserved);
+    }
+    stockOnHand = changed;
+  }
+
+  public Availability availability() {
+    return Availability.ofPieces(stockOnHand, stockReserved);
   }
 
   /** Variants are listed from the lowest position up. */
@@ -146,6 +180,11 @@ public class ProductVariant extends BaseEntity {
 
   public int stockReserved() {
     return stockReserved;
+  }
+
+  /** Pieces on hand that are not held. */
+  public int stockFree() {
+    return stockOnHand - stockReserved;
   }
 
   public boolean isActive() {

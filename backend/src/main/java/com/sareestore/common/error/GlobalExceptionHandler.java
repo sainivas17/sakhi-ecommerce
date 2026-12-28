@@ -43,7 +43,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(ApplicationException.class)
   ResponseEntity<ProblemDetail> handleApplicationException(ApplicationException exception) {
     ErrorCode code = exception.errorCode();
-    return respond(Problems.of(code.status(), code, exception.getMessage()));
+    ProblemDetail problem = Problems.of(code.status(), code, exception.getMessage());
+    exception.problemProperties().forEach(problem::setProperty);
+    return respond(problem);
   }
 
   @ExceptionHandler(InvalidFieldException.class)

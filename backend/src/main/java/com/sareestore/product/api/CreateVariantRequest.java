@@ -1,10 +1,13 @@
 package com.sareestore.product.api;
 
+import com.sareestore.product.domain.StockAdjustment;
 import com.sareestore.product.domain.VariantColours;
 import com.sareestore.product.domain.VariantPricing;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
@@ -15,6 +18,11 @@ public record CreateVariantRequest(
         @NotNull
         @Size(min = VariantColours.MIN, max = VariantColours.MAX)
         List<@NotNull UUID> colourIds,
+    @Schema(description = "Pieces on hand")
+        @NotNull
+        @PositiveOrZero
+        @Max(StockAdjustment.MAX_PIECES)
+        Integer initialQuantity,
     @Schema(description = "In paise") @NotNull @Positive Long mrpPaise,
     @Schema(description = "In paise, lower than the MRP. Without it there is no sale") @Positive
         Long salePricePaise,

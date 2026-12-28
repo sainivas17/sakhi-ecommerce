@@ -3,6 +3,7 @@ package com.sareestore.product.api;
 import com.sareestore.common.openapi.OpenApiConfiguration;
 import com.sareestore.common.security.AdminAccess;
 import com.sareestore.common.security.AdminTokens;
+import com.sareestore.product.domain.InventoryService;
 import com.sareestore.product.domain.VariantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,9 +50,11 @@ public class AdminVariantController {
   static final String PATH = AdminAccess.PATH_PREFIX + "/variants";
 
   private final VariantService variantService;
+  private final InventoryService inventoryService;
 
-  public AdminVariantController(VariantService variantService) {
+  public AdminVariantController(VariantService variantService, InventoryService inventoryService) {
     this.variantService = variantService;
+    this.inventoryService = inventoryService;
   }
 
   @Operation(
@@ -65,7 +69,9 @@ public class AdminVariantController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "CONFLICT: changed by someone else, colours or code in use, or colours fixed after publishing",
+          "CONFLICT: changed by someone else, colours or code in use, colours fixed after "
+              + "publishing, or pieces held. "
+              + "PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   @PreAuthorize(AdminAccess.ANY_ADMIN)
   @PutMapping("/{variantId}")
@@ -83,6 +89,12 @@ public class AdminVariantController {
       responseCode = "404",
       description = "NOT_FOUND",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "CONFLICT: pieces are held. "
+              + "PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   @PreAuthorize(AdminAccess.ANY_ADMIN)
   @DeleteMapping("/{variantId}")
   public ResponseEntity<Void> delete(
@@ -90,5 +102,31 @@ public class AdminVariantController {
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
     variantService.delete(AdminTokens.adminUserId(accessToken), variantId);
     return ResponseEntity.noContent().build();
+  }
+
+  @Operation(
+      operationId = "adjustStock",
+      summary = "Add or remove pieces of a colour",
+      description = "Send the count the admin saw. " + "If it is no longer right, nothing changes.")
+  @ApiResponse(responseCode = "200", description = "The colour with its new count")
+  @ApiResponse(
+      responseCode = "404",
+      description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "CONFLICT: the count changed, and stockOnHand is the current one. "
+              + "INSUFFICIENT_STOCK: fewer pieces would be left than are held",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @PreAuthorize(AdminAccess.ANY_ADMIN)
+  @PostMapping("/{variantId}/adjust-stock")
+  public VariantResponse adjustStock(
+      @PathVariable UUID variantId,
+      @Valid @RequestBody AdjustStockRequest request,
+      @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
+    return VariantResponse.from(
+        inventoryService.adjustStock(
+            AdminTokens.adminUserId(accessToken), variantId, request.toAdjustment()));
   }
 }

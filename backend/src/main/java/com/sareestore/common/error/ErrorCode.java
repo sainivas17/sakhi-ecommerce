@@ -16,6 +16,8 @@ public enum ErrorCode {
   FORBIDDEN(HttpStatus.FORBIDDEN, "You do not have permission to do this."),
   NOT_FOUND(HttpStatus.NOT_FOUND, "The requested resource was not found."),
   CONFLICT(HttpStatus.CONFLICT, "The request conflicts with the current state of the resource."),
+  INSUFFICIENT_STOCK(HttpStatus.CONFLICT, "There are not enough free pieces."),
+  PRODUCT_NOT_PUBLISHABLE(HttpStatus.CONFLICT, "The product is missing something it needs."),
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later."),
   /**
    * A request the API does not support: wrong method (405), unacceptable response type (406),

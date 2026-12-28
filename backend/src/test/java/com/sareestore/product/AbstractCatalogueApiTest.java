@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.sareestore.support.AbstractIntegrationTest;
 import com.sareestore.support.CatalogueRows;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +87,7 @@ abstract class AbstractCatalogueApiTest extends AbstractIntegrationTest {
     Map<String, Object> body = new HashMap<>();
     body.put("colourIds", List.of(colourIds));
     body.put("mrpPaise", 100_000);
+    body.put("initialQuantity", 5);
     return body;
   }
 
@@ -110,6 +113,32 @@ abstract class AbstractCatalogueApiTest extends AbstractIntegrationTest {
     return idIn(
         post(PRODUCTS + "/" + productId + "/variants", variantBody(colourIds))
             .andExpect(status().isCreated()));
+  }
+
+  UUID addVariant(UUID productId, int quantity, UUID... colourIds) throws Exception {
+    return idIn(
+        post(
+                PRODUCTS + "/" + productId + "/variants",
+                with(variantBody(colourIds), "initialQuantity", quantity))
+            .andExpect(status().isCreated()));
+  }
+
+  static Map<String, Object> adjustment(int delta, int expectedStockOnHand) {
+    Map<String, Object> body = new HashMap<>();
+    body.put("delta", delta);
+    body.put("reason", "COUNT_CORRECTION");
+    body.put("expectedStockOnHand", expectedStockOnHand);
+    return body;
+  }
+
+  ResultActions adjustStock(UUID variantId, Map<String, Object> body) throws Exception {
+    return post(VARIANTS + "/" + variantId + "/adjust-stock", body);
+  }
+
+  /** Stands in for confirmed reservations, which arrive in slice 6.1. */
+  void hold(UUID variantId, int pieces) {
+    jdbcTemplate.update(
+        "update product_variant set stock_reserved = ? where id = ?", pieces, variantId);
   }
 
   UUID colour(String slug) {
@@ -173,6 +202,13 @@ abstract class AbstractCatalogueApiTest extends AbstractIntegrationTest {
 
   long productVersion(UUID productId) {
     return number("select version from product where id = ?", productId);
+  }
+
+  Instant soldOutAt(UUID productId) {
+    Timestamp soldOutAt =
+        jdbcTemplate.queryForObject(
+            "select sold_out_at from product where id = ?", Timestamp.class, productId);
+    return soldOutAt == null ? null : soldOutAt.toInstant();
   }
 
   long auditCount(String action) {

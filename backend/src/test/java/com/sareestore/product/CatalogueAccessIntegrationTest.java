@@ -28,11 +28,15 @@ class CatalogueAccessIntegrationTest extends AbstractCatalogueApiTest {
     "POST, /products",
     "GET, /products/{id}",
     "PUT, /products/{id}",
+    "POST, /products/{id}/publish",
+    "POST, /products/{id}/unpublish",
+    "POST, /products/{id}/archive",
     "POST, /products/{id}/variants",
     "PUT, /products/{id}/variants/order",
     "PUT, /products/{id}/pricing",
     "PUT, /variants/{id}",
-    "DELETE, /variants/{id}"
+    "DELETE, /variants/{id}",
+    "POST, /variants/{id}/adjust-stock"
   })
   void everyEndpoint_needsATokenWithAnAdminRole(String method, String path) throws Exception {
     String url = "/api/v1/admin" + path.replace("{id}", ID);

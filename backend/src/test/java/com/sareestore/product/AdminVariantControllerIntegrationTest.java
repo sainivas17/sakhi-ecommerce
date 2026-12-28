@@ -370,13 +370,13 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
   }
 
   @Test
-  void changePricing_whenNothingChanges_recordsNothing() throws Exception {
+  void changePricing_toThePriceEveryVariantHas_stillRaisesTheVersions() throws Exception {
     UUID id = addVariant(productId, red);
 
     changePricing(Map.of("mrpPaise", 100_000)).andExpect(status().isOk());
 
-    assertThat(auditCount("PRODUCT_PRICING_CHANGED")).isZero();
-    assertThat(variantVersion(id)).isZero();
+    assertThat(variantVersion(id)).isEqualTo(1);
+    assertThat(auditCount("PRODUCT_PRICING_CHANGED")).isEqualTo(1);
   }
 
   @Test

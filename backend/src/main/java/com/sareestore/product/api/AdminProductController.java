@@ -4,11 +4,13 @@ import com.sareestore.common.openapi.OpenApiConfiguration;
 import com.sareestore.common.pagination.PageResponse;
 import com.sareestore.common.security.AdminAccess;
 import com.sareestore.common.security.AdminTokens;
+import com.sareestore.product.domain.Availability;
 import com.sareestore.product.domain.Product;
 import com.sareestore.product.domain.ProductFilter;
 import com.sareestore.product.domain.ProductService;
 import com.sareestore.product.domain.ProductVariant;
 import com.sareestore.product.domain.ProductWithVariants;
+import com.sareestore.product.domain.PublishingService;
 import com.sareestore.product.domain.VariantService;
 import com.sareestore.product.domain.Visibility;
 import io.swagger.v3.oas.annotations.Operation;
@@ -64,10 +66,15 @@ public class AdminProductController {
 
   private final ProductService productService;
   private final VariantService variantService;
+  private final PublishingService publishingService;
 
-  public AdminProductController(ProductService productService, VariantService variantService) {
+  public AdminProductController(
+      ProductService productService,
+      VariantService variantService,
+      PublishingService publishingService) {
     this.productService = productService;
     this.variantService = variantService;
+    this.publishingService = publishingService;
   }
 
   @Operation(
@@ -79,6 +86,9 @@ public class AdminProductController {
   @GetMapping
   public PageResponse<ProductResponse> list(
       @RequestParam(required = false) Visibility visibility,
+      @Parameter(description = "Over the colours that are turned on")
+          @RequestParam(required = false)
+          Availability availability,
       @Parameter(description = "Id of a term of type CATEGORY") @RequestParam(required = false)
           UUID category,
       @Parameter(description = "Part of the name or code, in any case")
@@ -89,7 +99,7 @@ public class AdminProductController {
       @RequestParam(defaultValue = PageResponse.DEFAULT_SIZE) @Min(1) @Max(PageResponse.MAX_SIZE)
           int size) {
     return PageResponse.from(
-        productService.list(new ProductFilter(visibility, category, q), page, size),
+        productService.list(new ProductFilter(visibility, availability, category, q), page, size),
         ProductResponse::from);
   }
 
@@ -129,7 +139,7 @@ public class AdminProductController {
       operationId = "updateProduct",
       summary = "Change a saree",
       description =
-          "Replaces every field. The slug and colour codes follow until the first publish.")
+          "Replaces every field. " + "The slug and colour codes follow until the first publish.")
   @ApiResponse(responseCode = "200", description = "Changed")
   @ApiResponse(
       responseCode = "404",
@@ -138,7 +148,8 @@ public class AdminProductController {
   @ApiResponse(
       responseCode = "409",
       description =
-          "CONFLICT: changed by someone else, code in use, or code fixed after publishing",
+          "CONFLICT: changed by someone else, code in use, or code fixed after publishing. "
+              + "PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete",
       content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
   @PreAuthorize(AdminAccess.ANY_ADMIN)
   @PutMapping("/{id}")
@@ -158,7 +169,8 @@ public class AdminProductController {
   @Operation(
       operationId = "addVariant",
       summary = "Add a colour to a saree",
-      description = "It is listed last.")
+      description =
+          "It is listed last. " + "On a published saree it is turned off until it has a photo.")
   @ApiResponse(responseCode = "201", description = "Added")
   @ApiResponse(
       responseCode = "404",
@@ -176,7 +188,11 @@ public class AdminProductController {
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
     ProductVariant variant =
         variantService.add(
-            AdminTokens.adminUserId(accessToken), id, request.colourIds(), request.toPricing());
+            AdminTokens.adminUserId(accessToken),
+            id,
+            request.colourIds(),
+            request.toPricing(),
+            request.initialQuantity());
     return ResponseEntity.created(URI.create(AdminVariantController.PATH + "/" + variant.id()))
         .body(VariantResponse.from(variant));
   }
@@ -214,5 +230,60 @@ public class AdminProductController {
     return ProductResponse.from(
         variantService.changePricing(
             AdminTokens.adminUserId(accessToken), id, request.toPricing()));
+  }
+
+  @Operation(
+      operationId = "publishProduct",
+      summary = "Show a saree to shoppers",
+      description = "From draft or archived.")
+  @ApiResponse(responseCode = "200", description = "The saree now")
+  @ApiResponse(
+      responseCode = "404",
+      description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @ApiResponse(
+      responseCode = "409",
+      description = "PRODUCT_NOT_PUBLISHABLE: errors lists everything that is missing",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @PreAuthorize(AdminAccess.ANY_ADMIN)
+  @PostMapping("/{id}/publish")
+  public ProductResponse publish(
+      @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
+    return ProductResponse.from(
+        publishingService.publish(AdminTokens.adminUserId(accessToken), id));
+  }
+
+  @Operation(
+      operationId = "unpublishProduct",
+      summary = "Make a saree a draft again",
+      description = "From published or archived.")
+  @ApiResponse(responseCode = "200", description = "The saree now")
+  @ApiResponse(
+      responseCode = "404",
+      description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @PreAuthorize(AdminAccess.ANY_ADMIN)
+  @PostMapping("/{id}/unpublish")
+  public ProductResponse unpublish(
+      @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
+    return ProductResponse.from(
+        publishingService.unpublish(AdminTokens.adminUserId(accessToken), id));
+  }
+
+  @Operation(
+      operationId = "archiveProduct",
+      summary = "Archive a saree",
+      description = "Hides it from shoppers and keeps its history.")
+  @ApiResponse(responseCode = "200", description = "The saree now")
+  @ApiResponse(
+      responseCode = "404",
+      description = "NOT_FOUND",
+      content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+  @PreAuthorize(AdminAccess.ANY_ADMIN)
+  @PostMapping("/{id}/archive")
+  public ProductResponse archive(
+      @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
+    return ProductResponse.from(
+        publishingService.archive(AdminTokens.adminUserId(accessToken), id));
   }
 }

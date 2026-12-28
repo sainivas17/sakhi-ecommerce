@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.annotations.OptimisticLock;
 
 /** One saree design. Price, stock and photos belong to its colours, see {@link ProductVariant}. */
 @Entity
@@ -59,6 +60,8 @@ public class Product extends BaseEntity {
 
   private Instant publishedAt;
 
+  /** Follows from stock, so it does not make an open edit of the product fail. */
+  @OptimisticLock(excluded = true)
   private Instant soldOutAt;
 
   private String internalNotes;
@@ -92,6 +95,39 @@ public class Product extends BaseEntity {
       code = newCode;
       slug = slugFor(name, code);
     }
+  }
+
+  /** The first publish fixes the code and slug, and its time is kept from then on. */
+  void publish(Instant now) {
+    if (!wasPublished()) {
+      publishedAt = now;
+      if (soldOutAt != null) {
+        // Shoppers see a sold-out product for some days, counted from when they first can.
+        soldOutAt = now;
+      }
+    }
+    visibility = Visibility.PUBLISHED;
+  }
+
+  void unpublish() {
+    visibility = Visibility.DRAFT;
+  }
+
+  void archive() {
+    visibility = Visibility.ARCHIVED;
+  }
+
+  /** Keeps the time it sold out until stock returns. */
+  void recordAvailability(Availability availability, Instant now) {
+    if (availability != Availability.SOLD_OUT) {
+      soldOutAt = null;
+    } else if (soldOutAt == null) {
+      soldOutAt = now;
+    }
+  }
+
+  public boolean isPublished() {
+    return visibility == Visibility.PUBLISHED;
   }
 
   /** Whether it was ever published, even if it is a draft or archived now. */

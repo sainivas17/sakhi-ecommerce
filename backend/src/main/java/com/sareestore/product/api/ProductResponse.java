@@ -1,5 +1,6 @@
 package com.sareestore.product.api;
 
+import com.sareestore.product.domain.Availability;
 import com.sareestore.product.domain.Product;
 import com.sareestore.product.domain.ProductWithVariants;
 import com.sareestore.product.domain.Visibility;
@@ -46,9 +47,18 @@ public record ProductResponse(
     @Schema(requiredMode = RequiredMode.REQUIRED) boolean isFeatured,
     @Schema(requiredMode = RequiredMode.REQUIRED) Visibility visibility,
     @Schema(
+            description = "Over the colours that are turned on",
+            requiredMode = RequiredMode.REQUIRED)
+        Availability availability,
+    @Schema(
             types = {"string", "null"},
             requiredMode = RequiredMode.REQUIRED)
         Instant publishedAt,
+    @Schema(
+            description = "Null while there is stock",
+            types = {"string", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        Instant soldOutAt,
     @Schema(description = "In display order", requiredMode = RequiredMode.REQUIRED)
         List<VariantResponse> variants,
     @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
@@ -70,7 +80,9 @@ public record ProductResponse(
         product.internalNotes(),
         product.isFeatured(),
         product.visibility(),
+        saree.availability(),
         product.publishedAt(),
+        product.soldOutAt(),
         saree.variants().stream().map(VariantResponse::from).toList(),
         product.version());
   }

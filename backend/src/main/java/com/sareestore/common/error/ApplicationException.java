@@ -1,5 +1,7 @@
 package com.sareestore.common.error;
 
+import java.util.Map;
+
 /**
  * Base class for domain failures. Each feature throws a specific subclass (for example {@code
  * ProductNotAvailableException}); the global handler turns it into Problem Details with its {@link
@@ -21,5 +23,10 @@ public abstract class ApplicationException extends RuntimeException {
 
   public ErrorCode errorCode() {
     return errorCode;
+  }
+
+  /** Extra fields of the response, for facts a client needs besides the message. */
+  public Map<String, Object> problemProperties() {
+    return Map.of();
   }
 }

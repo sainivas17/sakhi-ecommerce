@@ -1,5 +1,6 @@
 package com.sareestore.product.api;
 
+import com.sareestore.product.domain.Availability;
 import com.sareestore.product.domain.ProductVariant;
 import com.sareestore.product.domain.VariantPricing;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,6 +33,11 @@ public record VariantResponse(
             types = {"string", "null"},
             requiredMode = RequiredMode.REQUIRED)
         Instant saleEndsAt,
+    @Schema(requiredMode = RequiredMode.REQUIRED) int stockOnHand,
+    @Schema(requiredMode = RequiredMode.REQUIRED) int stockReserved,
+    @Schema(description = "On hand and not held", requiredMode = RequiredMode.REQUIRED)
+        int stockFree,
+    @Schema(requiredMode = RequiredMode.REQUIRED) Availability availability,
     @Schema(requiredMode = RequiredMode.REQUIRED) boolean isActive,
     @Schema(requiredMode = RequiredMode.REQUIRED) int sortOrder,
     @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
@@ -48,6 +54,10 @@ public record VariantResponse(
         pricing.saleLabelId(),
         pricing.saleStartsAt(),
         pricing.saleEndsAt(),
+        variant.stockOnHand(),
+        variant.stockReserved(),
+        variant.stockFree(),
+        variant.availability(),
         variant.isActive(),
         variant.sortOrder(),
         variant.version());

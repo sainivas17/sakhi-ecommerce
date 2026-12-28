@@ -27,6 +27,8 @@ public class VariantService {
   private final CatalogueWrites catalogueWrites;
   private final TermChoices termChoices;
   private final ImageService imageService;
+  private final PublishRules publishRules;
+  private final InventoryService inventoryService;
   private final AuditService auditService;
 
   VariantService(
@@ -35,38 +37,60 @@ public class VariantService {
       CatalogueWrites catalogueWrites,
       TermChoices termChoices,
       ImageService imageService,
+      PublishRules publishRules,
+      InventoryService inventoryService,
       AuditService auditService) {
     this.productVariantRepository = productVariantRepository;
     this.productLocks = productLocks;
     this.catalogueWrites = catalogueWrites;
     this.termChoices = termChoices;
     this.imageService = imageService;
+    this.publishRules = publishRules;
+    this.inventoryService = inventoryService;
     this.auditService = auditService;
   }
 
-  /** Adds a variant after the others. */
+  /**
+   * Adds a variant after the others. On a published product it is turned off, because shoppers
+   * would see a colour without photos.
+   */
   @Transactional
   public ProductVariant add(
-      UUID adminUserId, UUID productId, List<UUID> colourIds, VariantPricing pricing) {
+      UUID adminUserId,
+      UUID productId,
+      List<UUID> colourIds,
+      VariantPricing pricing,
+      int initialQuantity) {
     ProductWithVariants current = productLocks.lock(productId);
     requireValidPricing(pricing, current);
     VariantColours colours = termChoices.colours(colourIds, Set.of());
     requireNewColours(colours, current.variants());
     requireFreeCode(ProductVariant.codeFor(current.product().code(), colours.key()));
     ProductVariant variant =
-        productVariantRepository.save(
-            new ProductVariant(current.product(), colours, pricing, nextPosition(current)));
+        new ProductVariant(current.product(), colours, pricing, nextPosition(current));
+    if (current.product().isPublished()) {
+      variant.deactivate();
+    }
+    inventoryService.stockNewVariant(variant, initialQuantity);
+    productVariantRepository.save(variant);
+    inventoryService.recordSoldOutTime(current.with(variant));
     catalogueWrites.flush();
     auditService.recordCreation(
-        adminUserId, ADDED, AuditSnapshots.VARIANT, variant.id(), AuditSnapshots.of(variant));
+        adminUserId,
+        ADDED,
+        AuditSnapshots.VARIANT,
+        variant.id(),
+        AuditSnapshots.withStock(variant));
     return variant;
   }
 
   /**
-   * Changes the price, whether it is active and, until the first publish, the colours.
+   * Changes the price, whether it is active and, until the first publish, the colours. Never stock.
    *
    * @throws StaleVersionException if the variant changed since the admin loaded it
    * @throws FixedAfterPublishException if the colours change after the first publish
+   * @throws PiecesHeldException if it is turned off while pieces are held
+   * @throws ProductNotPublishableException if a published product would become incomplete
    */
   @Transactional
   public ProductVariant update(UUID adminUserId, UUID variantId, VariantEdit edit) {
@@ -84,6 +108,8 @@ public class VariantService {
     } else {
       variant.deactivate();
     }
+    publishRules.requireStillComplete(current);
+    inventoryService.recordSoldOutTime(current);
     catalogueWrites.flush();
     Map<String, Object> after = AuditSnapshots.of(variant);
     if (!after.equals(before)) {
@@ -133,9 +159,6 @@ public class VariantService {
       UUID adminUserId, UUID productId, VariantPricing pricing) {
     ProductWithVariants current = productLocks.lock(productId);
     requireValidPricing(pricing, current);
-    if (current.variants().stream().allMatch(variant -> variant.pricing().equals(pricing))) {
-      return current;
-    }
     Map<String, Object> before = AuditSnapshots.pricesOf(current.variants());
     for (ProductVariant variant : current.variants()) {
       if (variant.pricing().equals(pricing)) {
@@ -155,13 +178,23 @@ public class VariantService {
     return current;
   }
 
-  /** Deletes a variant and its images. */
+  /**
+   * Deletes a variant and its images.
+   *
+   * @throws PiecesHeldException if pieces are held for reservations
+   * @throws ProductNotPublishableException if a published product would become incomplete
+   */
   @Transactional
   public void delete(UUID adminUserId, UUID variantId) {
-    ProductVariant variant = productLocks.lockByVariant(variantId).variant(variantId);
-    Map<String, Object> before = AuditSnapshots.of(variant);
+    ProductWithVariants current = productLocks.lockByVariant(variantId);
+    ProductVariant variant = current.variant(variantId);
+    variant.requireNoPiecesHeld();
+    ProductWithVariants remaining = current.without(variant);
+    publishRules.requireStillComplete(remaining);
+    Map<String, Object> before = AuditSnapshots.withStock(variant);
     imageService.deleteAllOfVariant(variantId);
     productVariantRepository.delete(variant);
+    inventoryService.recordSoldOutTime(remaining);
     catalogueWrites.flush();
     auditService.recordDeletion(adminUserId, DELETED, AuditSnapshots.VARIANT, variantId, before);
   }
@@ -169,9 +202,7 @@ public class VariantService {
   private void changeColours(
       ProductVariant variant, List<UUID> colourIds, ProductWithVariants current) {
     VariantColours colours = termChoices.colours(colourIds, Set.copyOf(variant.colourIds()));
-    requireNewColours(
-        colours,
-        current.variants().stream().filter(other -> !other.id().equals(variant.id())).toList());
+    requireNewColours(colours, current.without(variant).variants());
     String newCode = ProductVariant.codeFor(current.product().code(), colours.key());
     if (!newCode.equals(variant.code())) {
       requireFreeCode(newCode);
