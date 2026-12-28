@@ -22,7 +22,7 @@ class TermPersistenceTest extends AbstractPersistenceTest {
 
   @Test
   void colour_whenSaved_isReloadedWithItsHexValue() {
-    Term saved = termRepository.save(Term.colour("Red", "red", 1, "#B3202A"));
+    Term saved = termRepository.save(new Term(TermType.COLOUR, "Red", "red", 1, "#B3202A"));
     flushAndClear();
 
     Term reloaded = termRepository.findById(saved.id()).orElseThrow();
@@ -37,7 +37,7 @@ class TermPersistenceTest extends AbstractPersistenceTest {
 
   @Test
   void category_hasNoHexValue() {
-    Term saved = termRepository.save(Term.of(TermType.CATEGORY, "Silk", "silk", 1));
+    Term saved = termRepository.save(new Term(TermType.CATEGORY, "Silk", "silk", 1, null));
     flushAndClear();
 
     assertThat(termRepository.findById(saved.id()).orElseThrow().colourHex()).isNull();

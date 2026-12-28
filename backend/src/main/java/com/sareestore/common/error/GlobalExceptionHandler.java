@@ -46,6 +46,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     return respond(Problems.of(code.status(), code, exception.getMessage()));
   }
 
+  @ExceptionHandler(InvalidFieldException.class)
+  ResponseEntity<ProblemDetail> handleInvalidField(InvalidFieldException exception) {
+    return respond(Problems.validationFailed(List.of(exception.violation())));
+  }
+
   @ExceptionHandler(RateLimitExceededException.class)
   ResponseEntity<ProblemDetail> handleRateLimitExceeded(RateLimitExceededException exception) {
     ErrorCode code = exception.errorCode();

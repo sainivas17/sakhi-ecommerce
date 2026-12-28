@@ -83,6 +83,14 @@ class LocalSeedTest extends AbstractIntegrationTest {
     assertThat(coloursWithoutImage).isZero();
   }
 
+  @Test
+  void seed_linksEveryProductToItsCareTermAndTheSaleToItsLabel() throws IOException {
+    migrateWithLocalLocations();
+
+    assertThat(count("product where care_id is not null")).isEqualTo(4);
+    assertThat(count("product_variant where sale_label_id is not null")).isEqualTo(1);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"application.yaml", "application-test.yaml", "application-prod.yaml"})
   void seed_isNotListedOutsideTheLocalProfile(String file) throws IOException {

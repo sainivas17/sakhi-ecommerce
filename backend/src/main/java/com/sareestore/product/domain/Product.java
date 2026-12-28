@@ -41,7 +41,7 @@ public class Product extends BaseEntity {
 
   private boolean hasBlousePiece;
 
-  private String careInstructions;
+  private UUID careId;
 
   @Enumerated(EnumType.STRING)
   private Visibility visibility;
@@ -83,7 +83,7 @@ public class Product extends BaseEntity {
     occasionIds.addAll(details.occasionIds());
     lengthMeters = details.lengthMeters();
     hasBlousePiece = details.hasBlousePiece();
-    careInstructions = details.careInstructions();
+    careId = details.careId();
     internalNotes = details.internalNotes();
     featured = details.featured();
   }
@@ -124,8 +124,8 @@ public class Product extends BaseEntity {
     return hasBlousePiece;
   }
 
-  public String careInstructions() {
-    return careInstructions;
+  public UUID careId() {
+    return careId;
   }
 
   public Visibility visibility() {

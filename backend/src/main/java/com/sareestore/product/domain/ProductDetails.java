@@ -5,8 +5,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The descriptive fields of a product. Category, fabric and occasions are ids of taxonomy terms;
- * {@code categoryId} may be null until the product is published.
+ * The descriptive fields of a product. Category, fabric, occasions and care are ids of taxonomy
+ * terms; {@code categoryId} may be null until the product is published.
  */
 public record ProductDetails(
     String name,
@@ -16,7 +16,7 @@ public record ProductDetails(
     Set<UUID> occasionIds,
     BigDecimal lengthMeters,
     boolean hasBlousePiece,
-    String careInstructions,
+    UUID careId,
     String internalNotes,
     boolean featured) {
 

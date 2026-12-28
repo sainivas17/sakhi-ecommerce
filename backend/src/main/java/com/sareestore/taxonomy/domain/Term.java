@@ -1,14 +1,22 @@
 package com.sareestore.taxonomy.domain;
 
 import com.sareestore.common.entity.BaseEntity;
+import com.sareestore.common.error.InvalidFieldException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
-/** One filter value, such as the category "Silk" or the colour "Red". */
+/**
+ * One entry of an admin-managed list, such as the category "Silk", the colour "Red" or the sale
+ * label "Festive offer". The type and slug never change, so shared filter links keep working.
+ */
 @Entity
 public class Term extends BaseEntity {
+
+  public static final int MAX_NAME_LENGTH = 200;
+
+  private static final String COLOUR_HEX_FIELD = "colourHex";
 
   @Enumerated(EnumType.STRING)
   private TermType type;
@@ -27,7 +35,14 @@ public class Term extends BaseEntity {
   /** For JPA. */
   protected Term() {}
 
-  private Term(TermType type, String name, String slug, int sortOrder, String colourHex) {
+  /**
+   * A new term is active.
+   *
+   * @param colourHex what the swatch is drawn with: needed for a colour, null for other types
+   * @throws InvalidFieldException if {@code colourHex} does not fit the type
+   */
+  public Term(TermType type, String name, String slug, int sortOrder, String colourHex) {
+    requireHexOnlyForColours(type, colourHex);
     this.type = type;
     this.name = name;
     this.slug = slug;
@@ -36,13 +51,30 @@ public class Term extends BaseEntity {
     this.colourHex = colourHex;
   }
 
-  public static Term of(TermType type, String name, String slug, int sortOrder) {
-    return new Term(type, name, slug, sortOrder, null);
+  /**
+   * Changes what an owner may edit.
+   *
+   * @throws InvalidFieldException if {@code newColourHex} does not fit the type
+   */
+  public void edit(String newName, boolean newActive, String newColourHex) {
+    requireHexOnlyForColours(type, newColourHex);
+    name = newName;
+    active = newActive;
+    colourHex = newColourHex;
   }
 
-  /** Colours also carry the hex value their swatch is drawn with. */
-  public static Term colour(String name, String slug, int sortOrder, String colourHex) {
-    return new Term(TermType.COLOUR, name, slug, sortOrder, colourHex);
+  /** Terms are listed from the lowest position up. */
+  public void moveTo(int position) {
+    sortOrder = position;
+  }
+
+  private static void requireHexOnlyForColours(TermType type, String colourHex) {
+    if (type == TermType.COLOUR && colourHex == null) {
+      throw new InvalidFieldException(COLOUR_HEX_FIELD, "is required for a colour");
+    }
+    if (type != TermType.COLOUR && colourHex != null) {
+      throw new InvalidFieldException(COLOUR_HEX_FIELD, "is only allowed for a colour");
+    }
   }
 
   public TermType type() {

@@ -31,7 +31,7 @@ class EntityTimestampsTest extends AbstractPersistenceTest {
 
   @Test
   void save_setsBothTimestampsFromTheClock() {
-    Term term = termRepository.save(Term.of(TermType.FABRIC, "Silk", "silk", 1));
+    Term term = termRepository.save(new Term(TermType.FABRIC, "Silk", "silk", 1, null));
     flushAndClear();
 
     Term reloaded = termRepository.findById(term.id()).orElseThrow();

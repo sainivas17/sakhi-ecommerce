@@ -12,6 +12,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -187,6 +188,17 @@ class CatalogueSchemaTest extends AbstractPersistenceTest {
   void term_whenHexValueIsNotOnAColour_isRejected() {
     assertRejectedBy(
         "term_colour_hex_only_for_colour", () -> rows.insertTerm("CATEGORY", "silk", "#FFFFFF"));
+  }
+
+  @Test
+  void term_whenAColourHasNoHexValue_isRejected() {
+    assertRejectedBy("term_colour_has_hex", () -> rows.insertTerm("COLOUR", "red", null));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"B3202A", "#B32", "#B3202A #FFD700", "#GGGGGG"})
+  void term_whenAColourDoesNotHaveExactlyOneHexValue_isRejected(String colourHex) {
+    assertRejectedBy("term_colour_has_hex", () -> rows.insertTerm("COLOUR", "red", colourHex));
   }
 
   @Test

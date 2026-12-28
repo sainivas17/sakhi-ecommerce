@@ -30,8 +30,9 @@ public class AuditLog extends BaseEntity {
   protected AuditLog() {}
 
   /**
-   * {@code adminUserId} is null when the system made the change. {@code before} is null for
-   * something new, {@code after} for something removed.
+   * {@code adminUserId} is null when the system made the change. {@code entityId} is null when the
+   * change covers a whole list. {@code before} is null for something new, {@code after} for
+   * something removed.
    */
   public AuditLog(
       UUID adminUserId,

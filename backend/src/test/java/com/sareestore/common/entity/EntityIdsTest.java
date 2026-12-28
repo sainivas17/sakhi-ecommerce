@@ -25,7 +25,7 @@ class EntityIdsTest extends AbstractPersistenceTest {
 
   @Test
   void save_givesTheEntityAVersion7Id() {
-    Term term = termRepository.save(Term.of(TermType.FABRIC, "Silk", "silk", 1));
+    Term term = termRepository.save(new Term(TermType.FABRIC, "Silk", "silk", 1, null));
 
     assertThat(term.id().version()).isEqualTo(TIME_ORDERED_VERSION);
   }

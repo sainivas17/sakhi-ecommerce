@@ -11,6 +11,9 @@ public final class AdminAccess {
   /** Any signed-in admin. */
   public static final String ANY_ADMIN = "hasAnyRole('OWNER', 'STAFF')";
 
+  /** Owners only, not staff. */
+  public static final String OWNER = "hasRole('OWNER')";
+
   /** No access token needed: login, and the calls that use the refresh cookie instead. */
   public static final String PUBLIC = "permitAll()";
 

@@ -17,44 +17,49 @@ from (values
     ('COLOUR', 'Red and gold', 'red-and-gold', 4, '#A8382B'),
     ('OCCASION', 'Wedding', 'wedding', 1, null),
     ('OCCASION', 'Festive', 'festive', 2, null),
-    ('OCCASION', 'Everyday', 'everyday', 3, null)
+    ('OCCASION', 'Everyday', 'everyday', 3, null),
+    ('SALE_LABEL', 'Festive offer', 'festive-offer', 1, null),
+    ('CARE', 'Dry clean only.', 'dry-clean-only', 1, null),
+    ('CARE', 'Hand wash in cold water.', 'hand-wash-in-cold-water', 2, null)
 ) as seed (type, name, slug, sort_order, colour_hex)
 on conflict do nothing;
 
 insert into product (id, code, slug, name, description, category_id, fabric_id, length_meters,
-                     has_blouse_piece, care_instructions, visibility, is_featured, published_at,
+                     has_blouse_piece, care_id, visibility, is_featured, published_at,
                      sold_out_at, created_at, updated_at)
 select uuidv7(), seed.code, seed.slug, seed.name, seed.description, category.id, fabric.id,
-       seed.length_meters, true, seed.care, seed.visibility, seed.is_featured,
+       seed.length_meters, true, care.id, seed.visibility, seed.is_featured,
        case when seed.visibility = 'PUBLISHED' then now() end,
        case when seed.is_sold_out then now() end, now(), now()
 from (values
     ('SR-9001', 'kanchipuram-temple-border-sr-9001', 'Kanchipuram Temple Border',
-     'Pure silk with a woven temple border.', 'silk', 'kanchipuram-silk', 6.20, 'Dry clean only.',
+     'Pure silk with a woven temple border.', 'silk', 'kanchipuram-silk', 6.20, 'dry-clean-only',
      'PUBLISHED', true, false),
     ('SR-9002', 'handloom-check-sr-9002', 'Handloom Check',
-     'Light cotton for every day.', 'cotton', 'handloom-cotton', 5.50, 'Hand wash in cold water.',
+     'Light cotton for every day.', 'cotton', 'handloom-cotton', 5.50, 'hand-wash-in-cold-water',
      'PUBLISHED', false, false),
     ('SR-9003', 'bridal-zari-sr-9003', 'Bridal Zari',
-     'A single piece with heavy zari work.', 'silk', 'kanchipuram-silk', 6.30, 'Dry clean only.',
+     'A single piece with heavy zari work.', 'silk', 'kanchipuram-silk', 6.30, 'dry-clean-only',
      'PUBLISHED', false, true),
     ('SR-9004', 'evening-georgette-sr-9004', 'Evening Georgette',
-     'Still being photographed.', 'designer', 'georgette', 5.50, 'Dry clean only.',
+     'Still being photographed.', 'designer', 'georgette', 5.50, 'dry-clean-only',
      'DRAFT', false, false)
 ) as seed (code, slug, name, description, category, fabric, length_meters, care, visibility,
            is_featured, is_sold_out)
 join term category on category.type = 'CATEGORY' and category.slug = seed.category
 join term fabric on fabric.type = 'FABRIC' and fabric.slug = seed.fabric
+join term care on care.type = 'CARE' and care.slug = seed.care
 on conflict do nothing;
 
 -- Covers: several colours, different prices, a running sale, all pieces held, and sold out.
 -- The held pieces have no reservations behind them until slice 6.1 adds that table and its seed.
-insert into product_variant (id, product_id, colour_id, code, mrp_paise, sale_price_paise, sale_label,
-                             stock_on_hand, stock_reserved, sort_order, created_at, updated_at)
+insert into product_variant (id, product_id, colour_id, code, mrp_paise, sale_price_paise,
+                             sale_label_id, stock_on_hand, stock_reserved, sort_order, created_at,
+                             updated_at)
 select uuidv7(), product.id, colour.id, seed.code, seed.mrp, seed.sale_price,
-       seed.sale_label, seed.on_hand, seed.reserved, seed.sort_order, now(), now()
+       sale_label.id, seed.on_hand, seed.reserved, seed.sort_order, now(), now()
 from (values
-    ('SR-9001', 'red', 'SR-9001-RED', 1850000, 1600000, 'Festive offer', 5, 1, 1),
+    ('SR-9001', 'red', 'SR-9001-RED', 1850000, 1600000, 'festive-offer', 5, 1, 1),
     ('SR-9001', 'blue', 'SR-9001-BLUE', 1850000, null, null, 2, 2, 2),
     ('SR-9001', 'green', 'SR-9001-GREEN', 1950000, null, null, 0, 0, 3),
     ('SR-9002', 'blue', 'SR-9002-BLUE', 245000, null, null, 8, 0, 1),
@@ -64,6 +69,7 @@ from (values
 ) as seed (product, colour, code, mrp, sale_price, sale_label, on_hand, reserved, sort_order)
 join product on product.code = seed.product
 join term colour on colour.type = 'COLOUR' and colour.slug = seed.colour
+left join term sale_label on sale_label.type = 'SALE_LABEL' and sale_label.slug = seed.sale_label
 on conflict do nothing;
 
 insert into product_term (product_id, term_id)

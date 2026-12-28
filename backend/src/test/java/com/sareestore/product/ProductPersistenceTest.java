@@ -110,7 +110,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         new VariantPricing(
             1_850_000,
             1_600_000L,
-            "Festive offer",
+            termId("SALE_LABEL", "festive-offer"),
             Instant.parse("2027-01-01T00:00:00Z"),
             Instant.parse("2027-02-01T00:00:00Z"));
     ProductVariant saved =
@@ -163,7 +163,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         Set.of(termId("OCCASION", suffix + "-one"), termId("OCCASION", suffix + "-two")),
         new BigDecimal("6.20"),
         true,
-        "Dry clean only",
+        termId("CARE", suffix),
         "Bought in Kanchipuram",
         true);
   }
@@ -177,7 +177,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         product.occasionIds(),
         product.lengthMeters(),
         product.hasBlousePiece(),
-        product.careInstructions(),
+        product.careId(),
         product.internalNotes(),
         product.isFeatured());
   }

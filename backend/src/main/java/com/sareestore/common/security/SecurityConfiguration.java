@@ -45,7 +45,12 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class SecurityConfiguration {
 
   private static final String[] PUBLIC_GET_PATHS = {
-    "/actuator/health", "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"
+    "/actuator/health",
+    "/v3/api-docs",
+    "/v3/api-docs/**",
+    "/swagger-ui.html",
+    "/swagger-ui/**",
+    "/api/v1/taxonomy"
   };
 
   private static final String SWAGGER_UI_PATHS = "/swagger-ui/**";
