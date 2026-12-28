@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.annotations.UuidGenerator;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -29,7 +30,10 @@ public abstract class BaseEntity {
   @Column(updatable = false)
   private Instant createdAt;
 
-  @LastModifiedDate private Instant updatedAt;
+  /** Never the reason a version rises, so fields that leave the version alone can work. */
+  @LastModifiedDate
+  @OptimisticLock(excluded = true)
+  private Instant updatedAt;
 
   public UUID id() {
     return id;

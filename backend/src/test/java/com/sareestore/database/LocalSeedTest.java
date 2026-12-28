@@ -43,7 +43,27 @@ class LocalSeedTest extends AbstractIntegrationTest {
     migrateWithLocalLocations();
 
     assertThat(count("product")).isEqualTo(4);
-    assertThat(count("product_variant")).isEqualTo(7);
+    assertThat(count("product_variant")).isEqualTo(8);
+  }
+
+  @Test
+  void seed_linksEveryVariantToItsColoursInOrder() throws IOException {
+    migrateWithLocalLocations();
+
+    assertThat(
+            jdbcTemplate.queryForList(
+                """
+                select variant.code
+                from local_seed_test.product_variant variant
+                where variant.colour_key is distinct from (
+                  select string_agg(term.slug, '_' order by colour.position)
+                  from local_seed_test.product_variant_colour colour
+                  join local_seed_test.term term on term.id = colour.term_id
+                  where colour.variant_id = variant.id)
+                """,
+                String.class))
+        .isEmpty();
+    assertThat(count("product_variant_colour")).isEqualTo(9);
   }
 
   @Test
@@ -52,6 +72,7 @@ class LocalSeedTest extends AbstractIntegrationTest {
     long variants = count("product_variant");
     long images = count("product_image");
     long terms = count("term");
+    long colours = count("product_variant_colour");
 
     // Flyway repeats a repeatable migration when its file changes.
     jdbcTemplate.update(
@@ -61,6 +82,7 @@ class LocalSeedTest extends AbstractIntegrationTest {
     assertThat(count("product_variant")).isEqualTo(variants);
     assertThat(count("product_image")).isEqualTo(images);
     assertThat(count("term")).isEqualTo(terms);
+    assertThat(count("product_variant_colour")).isEqualTo(colours);
   }
 
   @Test

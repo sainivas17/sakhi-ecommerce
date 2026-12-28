@@ -57,6 +57,17 @@ public class TermService {
     return termRepository.findActiveByTypeIn(TermType.FILTERS);
   }
 
+  /** What other features need to know about the terms they point to. Unknown ids are left out. */
+  @Transactional(readOnly = true)
+  public Map<UUID, TermReference> references(Set<UUID> termIds) {
+    if (termIds.isEmpty()) {
+      return Map.of();
+    }
+    return termRepository.findByIdIn(termIds).stream()
+        .map(TermReference::from)
+        .collect(Collectors.toMap(TermReference::id, Function.identity()));
+  }
+
   /** Adds an active term at the end of its list. */
   @Transactional
   public Term create(UUID adminUserId, TermType type, String name, String colourHex) {

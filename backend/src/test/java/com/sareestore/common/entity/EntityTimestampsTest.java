@@ -43,12 +43,12 @@ class EntityTimestampsTest extends AbstractPersistenceTest {
   @Test
   void update_movesOnlyTheUpdatedTimestamp() {
     Instant createdAt = mutableClock.instant();
-    Product product = new Product("SR-1", "sr-1", details("Before"));
+    Product product = new Product("SR-1", details("Before"));
     entityManager.persist(product);
     flushAndClear();
     mutableClock.advance(Duration.ofHours(2));
 
-    entityManager.find(Product.class, product.id()).updateDetails(details("After"));
+    entityManager.find(Product.class, product.id()).edit("SR-1", details("After"));
     flushAndClear();
 
     Product reloaded = entityManager.find(Product.class, product.id());

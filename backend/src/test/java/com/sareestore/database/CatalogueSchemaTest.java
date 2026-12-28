@@ -67,6 +67,36 @@ class CatalogueSchemaTest extends AbstractPersistenceTest {
   }
 
   @Test
+  void variantColour_whenRepeatedOnOneVariant_isRejected() {
+    UUID colourId = rows.insertColour();
+    UUID variantId = rows.insertVariant(rows.insertProduct("SR-1"), colourId);
+
+    assertRejectedBy(
+        "product_variant_colour_pkey", () -> rows.insertVariantColour(variantId, colourId, 2));
+  }
+
+  @Test
+  void variantColour_whenThePositionIsTaken_isRejected() {
+    UUID variantId = rows.insertVariant();
+    UUID colourId = rows.insertColour();
+
+    assertRejectedBy(
+        "product_variant_colour_position_key",
+        () -> rows.insertVariantColour(variantId, colourId, 1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 6})
+  void variantColour_whenThePositionIsNotOneToFive_isRejected(int position) {
+    UUID variantId = rows.insertVariant();
+    UUID colourId = rows.insertColour();
+
+    assertRejectedBy(
+        "product_variant_colour_position_range",
+        () -> rows.insertVariantColour(variantId, colourId, position));
+  }
+
+  @Test
   void variant_whenMrpIsZero_isRejected() {
     UUID variantId = rows.insertVariant();
 

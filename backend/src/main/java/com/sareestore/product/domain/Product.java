@@ -1,6 +1,7 @@
 package com.sareestore.product.domain;
 
 import com.sareestore.common.entity.BaseEntity;
+import com.sareestore.common.text.Slugs;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -19,6 +20,13 @@ import java.util.UUID;
 /** One saree design. Price, stock and photos belong to its colours, see {@link ProductVariant}. */
 @Entity
 public class Product extends BaseEntity {
+
+  public static final int MAX_CODE_LENGTH = 40;
+  public static final int MAX_NAME_LENGTH = 200;
+  public static final int MAX_TEXT_LENGTH = 5000;
+  public static final int MAX_OCCASIONS = 50;
+  public static final int LENGTH_WHOLE_DIGITS = 2;
+  public static final int LENGTH_DECIMALS = 2;
 
   private String code;
 
@@ -60,17 +68,39 @@ public class Product extends BaseEntity {
   /** For JPA. */
   protected Product() {}
 
-  /** A new product is a draft. */
-  public Product(String code, String slug, ProductDetails details) {
+  /** A new product is a draft. Its slug is made from the name and code. */
+  public Product(String code, ProductDetails details) {
     this.code = code;
-    this.slug = slug;
     this.visibility = Visibility.DRAFT;
     this.occasionIds = new HashSet<>();
     apply(details);
+    this.slug = slugFor(name, code);
   }
 
-  public void updateDetails(ProductDetails details) {
+  /**
+   * Until the first publish the slug follows the name and code. After it, links and codes are in
+   * use, so both stay as they are.
+   *
+   * @throws FixedAfterPublishException if the code differs and the product was ever published
+   */
+  public void edit(String newCode, ProductDetails details) {
+    if (wasPublished() && !newCode.equals(code)) {
+      throw FixedAfterPublishException.productCode();
+    }
     apply(details);
+    if (!wasPublished()) {
+      code = newCode;
+      slug = slugFor(name, code);
+    }
+  }
+
+  /** Whether it was ever published, even if it is a draft or archived now. */
+  public boolean wasPublished() {
+    return publishedAt != null;
+  }
+
+  private static String slugFor(String name, String code) {
+    return Slugs.from(name + " " + code);
   }
 
   private void apply(ProductDetails details) {

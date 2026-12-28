@@ -21,18 +21,37 @@ public final class CatalogueRows {
   }
 
   public UUID insertVariant(UUID productId, UUID colourId) {
+    UUID id =
+        insertVariant(
+            productId,
+            jdbcTemplate.queryForObject(
+                "select slug from term where id = ?", String.class, colourId));
+    insertVariantColour(id, colourId, 1);
+    return id;
+  }
+
+  /** A variant with 5 pieces on hand and no colour rows yet. */
+  public UUID insertVariant(UUID productId, String colourKey) {
     UUID id = UUID.randomUUID();
     jdbcTemplate.update(
         """
         insert into product_variant
-          (id, product_id, colour_id, code, mrp_paise, stock_on_hand, created_at, updated_at)
+          (id, product_id, colour_key, code, mrp_paise, stock_on_hand, created_at, updated_at)
         values (?, ?, ?, ?, 100000, 5, now(), now())
         """,
         id,
         productId,
-        colourId,
+        colourKey,
         unique("VARIANT"));
     return id;
+  }
+
+  public void insertVariantColour(UUID variantId, UUID colourId, int position) {
+    jdbcTemplate.update(
+        "insert into product_variant_colour (variant_id, term_id, position) values (?, ?, ?)",
+        variantId,
+        colourId,
+        position);
   }
 
   public UUID insertProduct(String code) {

@@ -26,6 +26,8 @@ public interface TermRepository extends Repository<Term, UUID> {
 
   Optional<Term> findByTypeAndSlug(TermType type, String slug);
 
+  List<Term> findByIdIn(Collection<UUID> ids);
+
   Page<Term> findAll(Specification<Term> specification, Pageable pageable);
 
   @Query(

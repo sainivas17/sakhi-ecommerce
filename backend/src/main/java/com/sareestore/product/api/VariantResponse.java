@@ -1,0 +1,55 @@
+package com.sareestore.product.api;
+
+import com.sareestore.product.domain.ProductVariant;
+import com.sareestore.product.domain.VariantPricing;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+/** One colour version of a saree as admins see it. Money is in paise. */
+public record VariantResponse(
+    @Schema(requiredMode = RequiredMode.REQUIRED) UUID id,
+    @Schema(requiredMode = RequiredMode.REQUIRED) String code,
+    @Schema(requiredMode = RequiredMode.REQUIRED) String colourKey,
+    @Schema(description = "Main colour first", requiredMode = RequiredMode.REQUIRED)
+        List<UUID> colourIds,
+    @Schema(requiredMode = RequiredMode.REQUIRED) long mrpPaise,
+    @Schema(
+            types = {"integer", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        Long salePricePaise,
+    @Schema(
+            types = {"string", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        UUID saleLabelId,
+    @Schema(
+            types = {"string", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        Instant saleStartsAt,
+    @Schema(
+            types = {"string", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        Instant saleEndsAt,
+    @Schema(requiredMode = RequiredMode.REQUIRED) boolean isActive,
+    @Schema(requiredMode = RequiredMode.REQUIRED) int sortOrder,
+    @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
+
+  static VariantResponse from(ProductVariant variant) {
+    VariantPricing pricing = variant.pricing();
+    return new VariantResponse(
+        variant.id(),
+        variant.code(),
+        variant.colourKey(),
+        variant.colourIds(),
+        pricing.mrpPaise(),
+        pricing.salePricePaise(),
+        pricing.saleLabelId(),
+        pricing.saleStartsAt(),
+        pricing.saleEndsAt(),
+        variant.isActive(),
+        variant.sortOrder(),
+        variant.version());
+  }
+}

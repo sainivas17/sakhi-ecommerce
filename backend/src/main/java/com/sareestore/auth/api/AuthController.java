@@ -5,6 +5,7 @@ import com.sareestore.auth.domain.SessionEndedException;
 import com.sareestore.auth.domain.SignIn;
 import com.sareestore.common.openapi.OpenApiConfiguration;
 import com.sareestore.common.security.AdminAccess;
+import com.sareestore.common.security.AdminTokens;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -141,7 +142,7 @@ public class AuthController {
   @PreAuthorize(AdminAccess.ANY_ADMIN)
   @GetMapping("/me")
   public AdminUserResponse me(@Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    UUID adminUserId = UUID.fromString(accessToken.getSubject());
+    UUID adminUserId = AdminTokens.adminUserId(accessToken);
     return AdminUserResponse.from(authenticationService.currentAdmin(adminUserId));
   }
 

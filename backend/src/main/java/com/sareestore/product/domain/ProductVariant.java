@@ -1,17 +1,25 @@
 package com.sareestore.product.domain;
 
 import com.sareestore.common.entity.BaseEntity;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Version;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import org.hibernate.annotations.ListIndexBase;
+import org.hibernate.annotations.OptimisticLock;
 
 /**
- * One colour of a design, with its own code, price and stock.
+ * One colour version of a design: 1 to 5 colours in order, with its own code, price and stock.
  *
  * <p>The stock counters have no setters: only {@code InventoryService} (slice 1.4) may change them,
  * under a row lock (SPEC §5.1).
@@ -23,7 +31,15 @@ public class ProductVariant extends BaseEntity {
   @JoinColumn(name = "product_id")
   private Product product;
 
-  private UUID colourId;
+  /** The first is the main colour. */
+  @ElementCollection(fetch = FetchType.LAZY)
+  @CollectionTable(name = "product_variant_colour", joinColumns = @JoinColumn(name = "variant_id"))
+  @OrderColumn(name = "position")
+  @ListIndexBase(1)
+  @Column(name = "term_id")
+  private List<UUID> colourIds;
+
+  private String colourKey;
 
   private String code;
 
@@ -36,6 +52,8 @@ public class ProductVariant extends BaseEntity {
   @Column(name = "is_active")
   private boolean active;
 
+  /** Not part of an ordinary edit, so moving a colour does not make an open edit fail. */
+  @OptimisticLock(excluded = true)
   private int sortOrder;
 
   @Version private long version;
@@ -43,27 +61,75 @@ public class ProductVariant extends BaseEntity {
   /** For JPA. */
   protected ProductVariant() {}
 
-  /** A new colour is active and starts with no stock. */
+  /** A new variant is active and starts with no stock. */
   public ProductVariant(
-      Product product, UUID colourId, String code, VariantPricing pricing, int sortOrder) {
+      Product product, VariantColours colours, VariantPricing pricing, int sortOrder) {
     this.product = product;
-    this.colourId = colourId;
-    this.code = code;
+    this.colourIds = new ArrayList<>(colours.termIds());
+    this.colourKey = colours.key();
+    this.code = codeFor(product.code(), colourKey);
     this.pricing = pricing;
     this.active = true;
     this.sortOrder = sortOrder;
+  }
+
+  /** The product code plus the colours, joined with hyphens because staff read it aloud. */
+  static String codeFor(String productCode, String colourKey) {
+    String colours = colourKey.replace(VariantColours.KEY_SEPARATOR, "-").toUpperCase(Locale.ROOT);
+    return productCode + "-" + colours;
+  }
+
+  /**
+   * Also changes the key and code, which are made from the colours.
+   *
+   * @throws FixedAfterPublishException if the colours differ and the product was ever published
+   */
+  void changeColours(VariantColours colours) {
+    if (colours.termIds().equals(colourIds)) {
+      return;
+    }
+    if (product.wasPublished()) {
+      throw FixedAfterPublishException.variantColours();
+    }
+    // A new list, not an edited one: the old rows are then deleted before the new ones are
+    // inserted, so swapping two colours never breaks a unique rule halfway.
+    colourIds = new ArrayList<>(colours.termIds());
+    colourKey = colours.key();
+    code = codeFor(product.code(), colourKey);
+  }
+
+  /** Called when the product gets another code, which only happens before the first publish. */
+  void followProductCode() {
+    code = codeFor(product.code(), colourKey);
   }
 
   public void changePricing(VariantPricing newPricing) {
     pricing = newPricing;
   }
 
+  void activate() {
+    active = true;
+  }
+
+  void deactivate() {
+    active = false;
+  }
+
+  /** Variants are listed from the lowest position up. */
+  void moveTo(int position) {
+    sortOrder = position;
+  }
+
   public Product product() {
     return product;
   }
 
-  public UUID colourId() {
-    return colourId;
+  public List<UUID> colourIds() {
+    return List.copyOf(colourIds);
+  }
+
+  public String colourKey() {
+    return colourKey;
   }
 
   public String code() {

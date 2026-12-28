@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sareestore.product.domain.Product;
 import com.sareestore.product.domain.ProductDetails;
 import com.sareestore.product.domain.ProductVariant;
+import com.sareestore.product.domain.VariantColours;
 import com.sareestore.product.domain.VariantPricing;
 import com.sareestore.product.domain.Visibility;
 import com.sareestore.product.persistence.ProductRepository;
@@ -15,6 +16,7 @@ import com.sareestore.support.CatalogueRows;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -44,7 +46,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
   @Test
   void product_whenSaved_isReloadedAsADraftWithItsDetails() {
     ProductDetails details = details("Temple Border");
-    Product saved = productRepository.save(new Product("SR-1", "temple-border-sr-1", details));
+    Product saved = productRepository.save(new Product("SR-1", details));
     flushAndClear();
 
     Product reloaded = productRepository.findById(saved.id()).orElseThrow();
@@ -58,13 +60,12 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
   }
 
   @Test
-  void updateDetails_replacesTheStoredOccasions() {
-    Product saved =
-        productRepository.save(new Product("SR-1", "temple-border-sr-1", details("Before")));
+  void edit_replacesTheStoredOccasions() {
+    Product saved = productRepository.save(new Product("SR-1", details("Before")));
     flushAndClear();
     ProductDetails changed = details("After");
 
-    productRepository.findById(saved.id()).orElseThrow().updateDetails(changed);
+    productRepository.findById(saved.id()).orElseThrow().edit("SR-1", changed);
     flushAndClear();
 
     Product reloaded = productRepository.findById(saved.id()).orElseThrow();
@@ -72,14 +73,14 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
   }
 
   @Test
-  void updateDetails_whenNothingChanged_keepsTheVersion() {
+  void edit_whenNothingChanged_keepsTheVersion() {
     ProductDetails details = details("Temple Border");
-    Product saved = productRepository.save(new Product("SR-1", "temple-border-sr-1", details));
+    Product saved = productRepository.save(new Product("SR-1", details));
     flushAndClear();
     Product loaded = productRepository.findById(saved.id()).orElseThrow();
     long versionBefore = loaded.version();
 
-    loaded.updateDetails(details);
+    loaded.edit("SR-1", details);
     flushAndClear();
 
     assertThat(productRepository.findById(saved.id()).orElseThrow().version())
@@ -88,13 +89,12 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
 
   @Test
   void product_whenSavedFromAStaleCopy_isRejected() {
-    Product saved =
-        productRepository.save(new Product("SR-1", "temple-border-sr-1", details("Original")));
+    Product saved = productRepository.save(new Product("SR-1", details("Original")));
     flushAndClear();
     Product stale = productRepository.findById(saved.id()).orElseThrow();
     stale.occasionIds();
     entityManager.clear();
-    productRepository.findById(saved.id()).orElseThrow().updateDetails(details("First edit"));
+    productRepository.findById(saved.id()).orElseThrow().edit("SR-1", details("First edit"));
     flushAndClear();
 
     assertThatThrownBy(() -> productRepository.save(stale))
@@ -103,9 +103,9 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
 
   @Test
   void variant_whenSaved_isReloadedActiveWithItsPriceAndNoStock() {
-    Product product =
-        productRepository.save(new Product("SR-1", "temple-border-sr-1", details("Temple")));
-    UUID colourId = colourId("red");
+    Product product = productRepository.save(new Product("SR-1", details("Temple")));
+    VariantColours colours =
+        new VariantColours(List.of(colourId("red"), colourId("gold")), "red_gold");
     VariantPricing onSale =
         new VariantPricing(
             1_850_000,
@@ -114,14 +114,15 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
             Instant.parse("2027-01-01T00:00:00Z"),
             Instant.parse("2027-02-01T00:00:00Z"));
     ProductVariant saved =
-        productVariantRepository.save(new ProductVariant(product, colourId, "SR-1-RED", onSale, 2));
+        productVariantRepository.save(new ProductVariant(product, colours, onSale, 2));
     flushAndClear();
 
     ProductVariant reloaded = productVariantRepository.findById(saved.id()).orElseThrow();
 
     assertThat(reloaded.product().id()).isEqualTo(product.id());
-    assertThat(reloaded.colourId()).isEqualTo(colourId);
-    assertThat(reloaded.code()).isEqualTo("SR-1-RED");
+    assertThat(reloaded.colourIds()).isEqualTo(colours.termIds());
+    assertThat(reloaded.colourKey()).isEqualTo("red_gold");
+    assertThat(reloaded.code()).isEqualTo("SR-1-RED-GOLD");
     assertThat(reloaded.pricing()).isEqualTo(onSale);
     assertThat(reloaded.stockOnHand()).isZero();
     assertThat(reloaded.stockReserved()).isZero();
@@ -131,12 +132,14 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
 
   @Test
   void variant_whenSavedFromAStaleCopy_isRejected() {
-    Product product =
-        productRepository.save(new Product("SR-1", "temple-border-sr-1", details("Temple")));
+    Product product = productRepository.save(new Product("SR-1", details("Temple")));
     ProductVariant saved =
         productVariantRepository.save(
             new ProductVariant(
-                product, colourId("red"), "SR-1-RED", VariantPricing.withoutSale(100), 1));
+                product,
+                new VariantColours(List.of(colourId("red")), "red"),
+                VariantPricing.withoutSale(100),
+                1));
     flushAndClear();
     ProductVariant stale = productVariantRepository.findById(saved.id()).orElseThrow();
     entityManager.clear();

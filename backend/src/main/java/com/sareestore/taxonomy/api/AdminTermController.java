@@ -3,6 +3,7 @@ package com.sareestore.taxonomy.api;
 import com.sareestore.common.openapi.OpenApiConfiguration;
 import com.sareestore.common.pagination.PageResponse;
 import com.sareestore.common.security.AdminAccess;
+import com.sareestore.common.security.AdminTokens;
 import com.sareestore.taxonomy.domain.Term;
 import com.sareestore.taxonomy.domain.TermFilter;
 import com.sareestore.taxonomy.domain.TermService;
@@ -109,7 +110,10 @@ public class AdminTermController {
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
     Term term =
         termService.create(
-            adminUserId(accessToken), request.type(), request.name(), request.colourHex());
+            AdminTokens.adminUserId(accessToken),
+            request.type(),
+            request.name(),
+            request.colourHex());
     return ResponseEntity.created(URI.create(PATH + "/" + term.id())).body(TermResponse.from(term));
   }
 
@@ -134,7 +138,11 @@ public class AdminTermController {
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
     return TermResponse.from(
         termService.update(
-            adminUserId(accessToken), id, request.name(), request.isActive(), request.colourHex()));
+            AdminTokens.adminUserId(accessToken),
+            id,
+            request.name(),
+            request.isActive(),
+            request.colourHex()));
   }
 
   @Operation(
@@ -151,7 +159,7 @@ public class AdminTermController {
   public ResponseEntity<Void> reorder(
       @Valid @RequestBody ReorderTermsRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    termService.reorder(adminUserId(accessToken), request.type(), request.termIds());
+    termService.reorder(AdminTokens.adminUserId(accessToken), request.type(), request.termIds());
     return ResponseEntity.noContent().build();
   }
 
@@ -176,11 +184,7 @@ public class AdminTermController {
   @DeleteMapping("/{id}")
   public ResponseEntity<Void> delete(
       @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    termService.delete(adminUserId(accessToken), id);
+    termService.delete(AdminTokens.adminUserId(accessToken), id);
     return ResponseEntity.noContent().build();
-  }
-
-  private static UUID adminUserId(Jwt accessToken) {
-    return UUID.fromString(accessToken.getSubject());
   }
 }

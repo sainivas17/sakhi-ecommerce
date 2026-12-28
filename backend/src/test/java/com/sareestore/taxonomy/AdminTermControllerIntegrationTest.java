@@ -81,7 +81,14 @@ class AdminTermControllerIntegrationTest extends AbstractIntegrationTest {
 
   @AfterEach
   void deleteRows() {
-    Stream.of("product_term", "product_variant", "product", "term", "audit_log", "admin_user")
+    Stream.of(
+            "product_term",
+            "product_variant_colour",
+            "product_variant",
+            "product",
+            "term",
+            "audit_log",
+            "admin_user")
         .forEach(table -> jdbcTemplate.update("delete from " + table));
   }
 
