@@ -83,7 +83,8 @@ public class AdminTermController {
           @RequestParam(required = false)
           @Size(max = Term.MAX_NAME_LENGTH)
           String q,
-      @RequestParam(defaultValue = PageResponse.FIRST_PAGE) @Min(0) int page,
+      @RequestParam(defaultValue = PageResponse.FIRST_PAGE) @Min(0) @Max(PageResponse.MAX_PAGE)
+          int page,
       @RequestParam(defaultValue = PageResponse.DEFAULT_SIZE) @Min(1) @Max(PageResponse.MAX_SIZE)
           int size) {
     return PageResponse.from(

@@ -22,6 +22,22 @@ public record VariantPricing(
   }
 
   /**
+   * A sale runs from its start up to, but not including, its end. A stored sale price is always
+   * below the MRP, so that needs no check here. {@link VariantFilter} has the same rule in SQL.
+   */
+  public boolean isOnSale(Instant now) {
+    return salePricePaise != null
+        && (saleStartsAt == null || !now.isBefore(saleStartsAt))
+        && (saleEndsAt == null || now.isBefore(saleEndsAt));
+  }
+
+  public CurrentPrice at(Instant now) {
+    return isOnSale(now)
+        ? CurrentPrice.onSale(mrpPaise, salePricePaise, saleLabelId)
+        : CurrentPrice.withoutSale(mrpPaise);
+  }
+
+  /**
    * Checked for new prices only, never when a stored one is loaded.
    *
    * @throws InvalidFieldException if the sale is not below the MRP or ends before it starts

@@ -7,6 +7,8 @@ spring:
         show_sql: false
 
 sareestore:
+  images:
+    base-url: https://images.example.com
   jwt:
     secret: integration-tests-only-jwt-signing-key
   web:

@@ -10,6 +10,8 @@ spring:
     locations: classpath:db/migration,classpath:db/seed/local
 
 sareestore:
+  images:
+    base-url: ${IMAGE_BASE_URL:http://localhost:9000/saree-images}
   jwt:
     secret: ${JWT_SECRET:local-development-only-jwt-signing-key}
   bootstrap-admin:

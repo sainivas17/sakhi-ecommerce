@@ -46,6 +46,6 @@ class VariantColoursTest {
   }
 
   private static TermReference colour(String slug) {
-    return new TermReference(UUID.randomUUID(), TermType.COLOUR, slug, slug, true);
+    return new TermReference(UUID.randomUUID(), TermType.COLOUR, slug, slug, 1, true, "#B3202A");
   }
 }

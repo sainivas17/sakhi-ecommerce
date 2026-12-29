@@ -10,6 +10,8 @@ server:
   forward-headers-strategy: native
 
 sareestore:
+  images:
+    base-url: ${IMAGE_BASE_URL}
   jwt:
     secret: ${JWT_SECRET}
   bootstrap-admin:

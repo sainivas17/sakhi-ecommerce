@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sareestore.common.pagination.PageResponse;
 import com.sareestore.support.QueryCounter;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
@@ -365,10 +366,19 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
         .andExpect(jsonPath("$.totalPages").value(2));
   }
 
+  @Test
+  void list_atTheLastPageAllowed_isEmpty() throws Exception {
+    fetch(PRODUCTS + "?size=60&page=" + PageResponse.MAX_PAGE)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items", empty()));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "size=61, size",
     "page=-1, page",
+    "page=" + (PageResponse.MAX_PAGE + 1) + ", page",
+    "page=2147483647, page",
     "visibility=HIDDEN, visibility",
     "category=x, category"
   })

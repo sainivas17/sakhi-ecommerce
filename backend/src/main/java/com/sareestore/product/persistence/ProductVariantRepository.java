@@ -35,6 +35,25 @@ public interface ProductVariantRepository
       """)
   List<ProductVariant> findWithColours(Collection<UUID> productIds);
 
+  /** Like {@link #findWithColours}, without the variants that are turned off. */
+  @Query(
+      """
+      select distinct variant from ProductVariant variant
+      left join fetch variant.colourIds
+      where variant.product.id in :productIds and variant.active
+      order by variant.sortOrder, variant.id
+      """)
+  List<ProductVariant> findActiveWithColours(Collection<UUID> productIds);
+
+  /** Those of the given variants that shoppers can see, with their products loaded. */
+  @Query(
+      """
+      select variant from ProductVariant variant
+      join fetch variant.product product
+      where variant.id in :ids and variant.active and product.visibility = Visibility.PUBLISHED
+      """)
+  List<ProductVariant> findVisible(Collection<UUID> ids);
+
   @Query(
       """
       select variant.code from ProductVariant variant

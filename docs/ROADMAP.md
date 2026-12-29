@@ -49,8 +49,8 @@ Habits that save usage:
   *Done when:* tests cover CRUD for all six types, blocked deletion of a term in use (including as a sale label or care option), reordering, the audit entries, the public list leaving out sale labels and care, 401 and 403, both roles, and the migration converting existing text.
 - [x] **1.4 Products, admin side.** SPEC §5.1, §5.2, §6 (product_variant, product_variant_colour), §7.3 (Products; Colours and stock, without mark-sold and sales). Create, update with optimistic locking, colours, `InventoryService` with `adjust-stock`, derived availability, publish rules, archive, code and slug generation, audit log. Sale label and care are sent as term ids. Variants with 1 to 5 ordered colours: new migration that replaces `product_variant.colour_id` with `product_variant_colour` and `colour_key` and converts existing rows. Update the entities and the local seed data.
   *Done when:* tests cover publish validation, immutability of codes and slug, version conflicts, every availability case in §5.1, rejected stock adjustments, 1 and 5 colours accepted but 0, 6 and repeated ones rejected, a duplicate `colour_key` on one product rejected, the same colours in a different order accepted, a variant code already in use returning 409, code and `colour_key` following the colour order, and the migration converting existing rows.
-- [ ] **1.5 Products, public side.** SPEC §5.1, §5.2, §7.2. List with filters, sort, pagination, search; detail; similar; lookup; sitemap; `GET /store`. Computed price fields.
-  *Done when:* tests prove drafts, archived products, inactive colours, and piece counts never leak, each product appears once in a listing, the colour filter matches any of a variant's colours and picks the matching variant, values within one filter combine with OR and different filters with AND, colour, price and on-sale match on the same variant, colours come back in order, and sold-out visibility rules hold.
+- [x] **1.5 Products, public side.** SPEC §5.1, §5.2, §7.2. List with filters (including `featured`), sort (without `popular`), pagination, search; detail; similar; lookup; sitemap; `GET /store`. Computed price fields.
+  *Done when:* tests prove drafts, archived products, inactive colours, and piece counts never leak, each product appears once in a listing, the colour filter matches any of a variant's colours and picks the matching variant, values within one filter combine with OR and different filters with AND, colour, price and on-sale match on the same variant, colours come back in order, sold-out visibility rules hold, sold-out colours are ignored unless the whole product is sold out, fully sold-out products come last in every sort, pages never repeat or skip a product, and every search word must match somewhere.
 - [ ] **1.6 API client generation.** SPEC §4. Export OpenAPI, generate TypeScript types and a typed fetch client into `packages/api-client`, add `pnpm gen:api`, and a CI check that fails when it is stale.
 
 ## Phase 2: Images
@@ -70,7 +70,7 @@ Habits that save usage:
 ## Phase 4: Storefront
 
 - [ ] **4.1 Shell and home.** SPEC §8.1, §8.2 (Mobile navigation), §16.1, §16.2. Layout, header, footer, sticky bottom navigation on phones, design tokens, home page sections, static pages as placeholders. Language routing, message files, translation hook and its server equivalent, and the header switcher, with only English enabled.
-- [ ] **4.2 Listing.** SPEC §8.1, §8.2. Product cards with one swatch per variant in its main colour, filters (several values each) and sort in URL params, pagination, empty states. Mobile filter drawer.
+- [ ] **4.2 Listing.** SPEC §8.1, §8.2. Product cards with one swatch per variant in its main colour, filters (several values each) and sort in URL params, pagination, empty states. Mobile filter drawer. When a shopper searches for a full saree code, clear the other filters.
 - [ ] **4.3 Detail page.** SPEC §8.2. Version picker with a small photo and the colour names of each variant, synced to `?colour=<colourKey>`, gallery with zoom, price and badges, details, similar sarees, sold-out and reserved states per variant.
 - [ ] **4.4 SEO and cache refresh.** SPEC §8.3, §8.4. Metadata, Open Graph, JSON-LD, sitemap, robots, `/api/revalidate`, and the backend webhook fired after commit.
   *Done when:* a link-preview debugger shows image, title, and price, and editing a product in admin updates the storefront within seconds.
@@ -81,7 +81,7 @@ Habits that save usage:
 
 ## Phase 5: Interest signals
 
-- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has events (SPEC §5.1).
+- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`. Add the `popular` sort to `GET /products` (SPEC §7.2), based on real views. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has events (SPEC §5.1).
 - [ ] **5.2 Wishlist.** SPEC §8.2. Persisted store of variant ids, heart button, `/wishlist` page hydrated by lookup, events.
 - [ ] **5.3 Share and WhatsApp.** SPEC §8.2. Share button, "I'm interested on WhatsApp", "Send my wishlist on WhatsApp", events. Unit tests for the message builder.
 

@@ -108,9 +108,11 @@ Rules:
 - Prices live on the variant, so each colour can cost a different amount or have its own sale: `mrp_paise` (required), `sale_price_paise`, `sale_label_id`, `sale_starts_at`, `sale_ends_at` (optional).
 - The sale label is chosen from a managed list (terms of type `SALE_LABEL`, such as "Festive offer"), not typed freely, so each label is translated once.
 - A sale is active when `sale_price_paise` is set, is lower than MRP, and now is inside the window (open-ended if a bound is null).
+- A sale runs from `sale_starts_at` up to, but not including, `sale_ends_at`. `discountPercent` is a whole number, rounded down.
 - `effectivePricePaise` and `discountPercent` are computed per variant by the backend and returned in DTOs. Frontends never compute them.
-- **Product price range:** `minPricePaise` and `maxPricePaise` are the lowest and highest effective prices across active variants that are not `SOLD_OUT` (across all active variants when everything is sold out).
-- **Listing filters:** a product matches when at least one active variant satisfies the colour, price, and on-sale filters together. Two different variants cannot each satisfy half of them. The colour filter matches any of a variant's colours, not only the main one. How values combine is in §7.2. Price sorting uses the lowest effective price among the matching variants.
+- **Sold-out variants do not count** for the listing filters, the price range, and the price sort, unless every active variant of the product is `SOLD_OUT`; then all of them count. `RESERVED` variants always count. Searching for a whole variant code is the one exception for the filters and the price sort (§7.2).
+- **Product price range:** `minPricePaise` and `maxPricePaise` are the lowest and highest effective prices across the active variants that count.
+- **Listing filters:** a product matches when at least one active variant that counts satisfies the colour, price, and on-sale filters together. Two different variants cannot each satisfy half of them. The colour filter matches any of a variant's colours, not only the main one. How values combine is in §7.2. Price sorting, in both directions, uses the lowest effective price among the variants that count and match.
 - **Same price for all colours** is the common case. The admin form has a "Same price for all colours" switch, on by default, which writes the same values to every variant. A new colour starts with the price of the first colour.
 
 ### 5.3 Reservation state machine
@@ -242,7 +244,7 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 
 - **Errors:** RFC 9457 Problem Details plus `code` (stable, upper snake case) and, for validation, `errors: [{field, message}]`.
   Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `CONFLICT`.
-- **Pagination:** `?page=0&size=24` (max size 60). Response `{items, page, size, totalItems, totalPages}`.
+- **Pagination:** `?page=0&size=24` (max size 60). A `page` over 35,791,393, where row positions no longer fit in an integer, is 400 `VALIDATION_FAILED`. Response `{items, page, size, totalItems, totalPages}`.
 - **Public DTOs never contain:** piece counts, phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
 
 ### 7.2 Public endpoints (no auth)
@@ -253,11 +255,11 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 |---|---|---|
 | GET | `/store` | Store name, WhatsApp number, contact details |
 | GET | `/taxonomy` | Active filter terms (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`) grouped by type: `{categories, fabrics, colours, occasions}`, each a list of `{slug, name}` in admin order. Colours also have `hex` |
-| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `q` (matches the code, and the name in English or any translation). Sort: `newest` (default), `priceAsc`, `priceDesc`, `popular`. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching variant |
+| GET | `/products` | Filters: `category`, `fabric`, `colour`, `occasion` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `featured`, `q` (search, below). Prices are in paise and inclusive. `onSale` and `featured` narrow the list only when `true`. Sort: `newest` (default), `priceAsc`, `priceDesc`; anything else is 400 `VALIDATION_FAILED`. `popular` arrives in slice 5.1, with real view data. Paginated. One item per product, never one per colour. With a `colour` filter, the item's image and link use the matching variant |
 | GET | `/products/{slug}` | Full detail |
-| GET | `/products/{slug}/similar` | Up to 8, same category, nearest price, available first |
-| POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist; skips unpublished or inactive ones |
-| GET | `/products/sitemap` | Slugs and `updatedAt` for the sitemap |
+| GET | `/products/{slug}/similar` | `{items}`: up to 8 product summaries, same category, available first, then nearest price. Follows the sold-out visibility rule of listings |
+| POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist. Returns `{items}`: one product summary per variant, in the order asked, with that variant as `displayVariant`. Skips unpublished or inactive ones |
+| GET | `/products/sitemap` | Slugs and `updatedAt` (latest change to the product or an active variant) for the sitemap. All published products, also long sold-out ones. Paginated |
 | POST | `/reservations` | Body `{variantId, name, phone, note?}`. Returns `{reference, publicToken, status, pendingExpiresAt, product, variant}` |
 | GET | `/reservations/{publicToken}` | Status view. No phone echoed back |
 | POST | `/reservations/{publicToken}/cancel` | Shopper cancels a `PENDING` or `CONFIRMED` reservation |
@@ -266,12 +268,24 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 How the `/products` filters combine:
 - Values within one filter are combined with OR, and different filters with AND. `colour=red&colour=blue&fabric=silk` means (red or blue) and silk.
 - `colour` matches any of a variant's colours.
-- Colour, price and on-sale must match on the same variant (§5.2).
+- Colour, price and on-sale must match on the same variant, and sold-out variants do not count unless the whole product is sold out (§5.2). A whole variant code in `q` changes which variant they look at (below).
+- An unknown slug matches nothing.
+
+How the `/products` list is sorted:
+- Products that are fully sold out come last in every sort.
+- Every sort ends with the id, so pages never repeat or skip a product.
+
+How search (`q`, at most 100 characters) works:
+- Every word must match, in any case, part of the name (in English or any translation), the product code, a variant code, or the name of the category, the fabric, a colour or an occasion. Different words may match in different places: "red silk" finds a red silk saree whose name has neither word.
+- Colour names and parts of variant codes are searched only on the variants that count (§5.2).
+- A whole variant code, in any case, matches that variant even when it is sold out, as long as the variant is active and the product is still listed, because customers quote codes on WhatsApp. The product code matches whatever the stock.
+- When a whole variant code is typed, the colour, price and on-sale filters look only at that variant, sold out or not. `SR-0142-RED` with `colour=red` finds the saree; with only `colour=blue` it does not. All other filters apply as usual.
+- The words "saree", "sarees", "sari" and "saris" are ignored, unless nothing else was typed.
 
 Product summary (list) fields: `id`, `code`, `slug`, `name`, `category`, `minPricePaise`, `maxPricePaise`, `availability`, `variants [{id, colourKey, colours [{slug, name, hex}], availability}]` (active ones), `displayVariant {id, colourKey, colours [{slug, name, hex}], mrpPaise, effectivePricePaise, discountPercent, saleLabel, primaryImage {url, width, height, alt}}`. The product and each colour also carry `nameEn`, the English name, for WhatsApp messages to the shop (§16.1).
 Every `colours` list is in the variant's order, main colour first.
-`displayVariant` is a variant matching the active colour, price, and on-sale filters (available first, then `sort_order`). With no such filter it is the first available variant by `sort_order`, or the first variant when none is available.
-Product detail adds: `description`, `fabric`, `occasions`, `variants [{id, code, colourKey, colours [{slug, name, hex}], mrpPaise, effectivePricePaise, discountPercent, saleLabel, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
+`displayVariant` is a variant matching the active colour, price, and on-sale filters among those that count (§5.2): the first available one by `sort_order`, or the first one when none is available. When a word of `q` is the whole code of an active variant, only that variant can be the `displayVariant`, even if it is sold out. If several codes of one product are given, the same order decides between them.
+Product detail adds: `description`, `fabric` (left out when unknown), `occasions`, `variants [{id, code, colourKey, colours [{slug, name, hex}], mrpPaise, effectivePricePaise, discountPercent, saleLabel, availability, images[]}]`, `lengthMeters`, `hasBlousePiece`, `careInstructions`, `publishedAt`.
 `saleLabel` and `careInstructions` are the text of the chosen term in the requested language, not an id.
 
 ### 7.3 Admin endpoints (`/api/v1/admin`, Bearer token)
@@ -354,7 +368,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 
 | Route | Purpose |
 |---|---|
-| `/` | Featured sarees, new arrivals, category tiles |
+| `/` | Featured sarees (`featured=true`), new arrivals, category tiles |
 | `/sarees` | Listing with filters, sort, pagination (all in URL params) |
 | `/sarees/[slug]` | Detail: gallery, price, details, badges, actions, similar sarees |
 | `/wishlist` | Wishlisted sarees on this device; "Send my wishlist on WhatsApp" |

@@ -50,8 +50,15 @@ public class SecurityConfiguration {
     "/v3/api-docs/**",
     "/swagger-ui.html",
     "/swagger-ui/**",
-    "/api/v1/taxonomy"
+    "/api/v1/taxonomy",
+    "/api/v1/store",
+    "/api/v1/products",
+    "/api/v1/products/*",
+    "/api/v1/products/*/similar"
   };
+
+  /** Only reads, but the ids need a body. */
+  private static final String PUBLIC_LOOKUP_PATH = "/api/v1/products/lookup";
 
   private static final String SWAGGER_UI_PATHS = "/swagger-ui/**";
 
@@ -91,6 +98,8 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS)
                 .permitAll()
                 .requestMatchers(ProblemErrorController.PATH)
+                .permitAll()
+                .requestMatchers(HttpMethod.POST, PUBLIC_LOOKUP_PATH)
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS)
                 .permitAll()

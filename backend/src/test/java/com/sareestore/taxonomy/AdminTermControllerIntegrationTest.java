@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sareestore.common.pagination.PageResponse;
 import com.sareestore.support.AbstractIntegrationTest;
 import com.sareestore.support.CatalogueRows;
 import com.sareestore.support.QueryCounter;
@@ -273,8 +274,22 @@ class AdminTermControllerIntegrationTest extends AbstractIntegrationTest {
         .andExpect(jsonPath("$.totalPages").value(2));
   }
 
+  @Test
+  void list_atTheLastPageAllowed_isEmpty() throws Exception {
+    list("size=60&page=" + PageResponse.MAX_PAGE)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items", empty()));
+  }
+
   @ParameterizedTest
-  @CsvSource({"size=61, size", "size=0, size", "page=-1, page", "type=SIZE, type"})
+  @CsvSource({
+    "size=61, size",
+    "size=0, size",
+    "page=-1, page",
+    "page=" + (PageResponse.MAX_PAGE + 1) + ", page",
+    "page=2147483647, page",
+    "type=SIZE, type"
+  })
   void list_withAnInvalidParameter_namesIt(String query, String field) throws Exception {
     list(query)
         .andExpect(status().isBadRequest())

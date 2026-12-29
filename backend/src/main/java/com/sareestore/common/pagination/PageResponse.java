@@ -18,6 +18,9 @@ public record PageResponse<T>(
   public static final String DEFAULT_SIZE = "24";
   public static final int MAX_SIZE = 60;
 
+  /** Beyond it, the position of a page's last row does not fit in an int. */
+  public static final int MAX_PAGE = Integer.MAX_VALUE / MAX_SIZE - 1;
+
   public PageResponse {
     items = List.copyOf(items);
   }
