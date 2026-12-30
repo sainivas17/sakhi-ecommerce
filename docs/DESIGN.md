@@ -79,11 +79,12 @@ Where the pictures and `SPEC.md` differ, build what is written here. Wording, su
 - The language switcher is in the header on every page, also on a phone. Some pictures leave it out, or leave out search.
 - The bottom bar is on every page on a phone, also on the saree page.
 - Reservations, Contact and Privacy need links in the header or footer on a desktop. The pictures have none.
-- "48 hours" is the shop's `hold_hours` setting, not a fixed number.
+- "48 hours" is the shop's hold time, `holdHours` from `GET /store`, not a fixed number. The confirm button in `admin-requests` uses it too.
 
 **`store-home`**
 
 - The banner photos are featured sarees.
+- New arrivals shows one colour per saree, not every colour.
 - Cards have no "Reserve" or "On hold, ask us" button. They are the same cards as in the list.
 
 **`store-list`**

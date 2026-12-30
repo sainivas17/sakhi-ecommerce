@@ -269,10 +269,10 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/store` | Store name, WhatsApp number, contact details, address, opening hours |
+| GET | `/store` | Store name, WhatsApp number, contact details, address, opening hours, and `holdHours` (the `hold_hours` setting) |
 | GET | `/taxonomy` | Active filter terms (`CATEGORY`, `FABRIC`, `COLOUR`, `OCCASION`) grouped by type: `{categories, fabrics, colours, occasions}`, each a list of `{slug, name}` in admin order. Colours also have `hex` |
 | GET | `/collections` | `{items: [{slug, name, showOnHome, cover {url, width, height, alt}}]}` in admin order: the collections shoppers can see (§5.1). The home page shows the first four with `showOnHome` |
-| GET | `/products` | One item per colour (§5.2). Filters: `category`, `fabric`, `colour`, `bodyColour`, `borderColour`, `occasion`, `collection` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `featured`, `available`, `q` (search, below). Prices are in paise and inclusive. `onSale`, `featured` and `available` narrow the list only when `true`; `available` ("In the shop now") keeps the colours with a free piece. Sort: `newest` (default), `priceAsc`, `priceDesc`; anything else is 400 `VALIDATION_FAILED`. `popular` arrives in slice 5.1, with real view data. Paginated |
+| GET | `/products` | One item per colour (§5.2). Filters: `category`, `fabric`, `colour`, `bodyColour`, `borderColour`, `occasion`, `collection` (slugs, repeatable), `minPrice`, `maxPrice`, `onSale`, `featured`, `available`, `q` (search, below). Prices are in paise and inclusive. `onSale`, `featured` and `available` narrow the list only when `true`; `available` ("In the shop now") keeps the colours with a free piece. `onePerSaree=true` returns one colour per saree (below). Sort: `newest` (default), `priceAsc`, `priceDesc`; anything else is 400 `VALIDATION_FAILED`. `popular` arrives in slice 5.1, with real view data. Paginated |
 | GET | `/products/{slug}` | Full detail |
 | GET | `/products/{slug}/similar` | `{items}`: up to 8 cards from other sarees of the same category, one colour per saree, available first, then nearest price. The colour is the first available one by `sort_order`, or the first listed one when none is available. Only listed colours (§5.2) |
 | POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist. Returns `{items}`: one card per variant, in the order asked, also when it is sold out. Skips unpublished or inactive ones |
@@ -287,6 +287,8 @@ How the `/products` filters combine:
 - `colour` matches any of a variant's colours. `bodyColour` and `borderColour` match only a colour marked with that part, so a variant without parts never matches them.
 - All filters must match the same colour: `bodyColour=teal&borderColour=magenta` finds a teal saree with a magenta border, not a product with one teal and one magenta variant. `category`, `fabric`, `occasion` and `featured` belong to the saree, so all its colours match them together.
 - An unknown slug matches nothing.
+
+With `onePerSaree=true`, each saree has one card, and the count and paging are per saree. The card is the first available colour by `sort_order` among those that match the filters and search, or the first matching one when none is available. Sorting uses that card. Only New arrivals on the home page uses it.
 
 How the `/products` list is sorted:
 - Sold-out colours come last in every sort.
@@ -396,7 +398,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 
 | Route | Purpose |
 |---|---|
-| `/` | Banner with the photos of featured sarees, collections (the first four that are shown on home), new arrivals |
+| `/` | Banner with the photos of featured sarees, collections (the first four that are shown on home), new arrivals (`sort=newest&onePerSaree=true`) |
 | `/sarees` | Listing, one card per colour, with filters, sort, pagination (all in URL params) |
 | `/sarees/[slug]` | Detail: gallery, price, details, badges, actions, similar sarees |
 | `/wishlist` | Wishlisted sarees on this device; "Send my wishlist on WhatsApp" |
@@ -409,6 +411,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 
 - **Product card:** one colour of a saree. Portrait image (3:4), the colour title (§5.1), the saree name below it, the colour's price (MRP struck through when on sale), badge (`Reserved`, `Sold out`, or sale label), heart button. It links to the saree with that colour selected (`?colour=<colourKey>`), and the heart saves that colour. Similar sarees use the same card.
 - **Home banner:** up to three photos from `GET /products?featured=true&size=60`: the first card of each saree, then other colours if there are fewer than three sarees. Without featured sarees it shows only its text.
+- **Hold time:** every text that says how long a piece is held uses `holdHours` from `GET /store`, never a fixed number. This includes the confirm button in the admin portal.
 - **Price filter:** a few fixed ranges, one at a time. They set `minPrice` and `maxPrice`.
 - **Alt text:** English pages use the photo's `alt`. Pages in another language build it from the translated colour title and the photo's label, such as "Teal with magenta border, pallu", and use `alt` when the photo has no label.
 - **Version picker (detail page):** a small photo of each variant with its colour title. The page heading is the title of the selected colour, with the saree name below it. Choosing one switches the gallery, code, price, availability, and actions, and sets `?colour=<colourKey>` in the URL (for example `?colour=red_gold`) so a shared link opens on that variant. A reserved or sold-out variant stays selectable and is labelled in text, not by colour alone. An unknown or missing `colour` falls back to `displayVariantId`.
