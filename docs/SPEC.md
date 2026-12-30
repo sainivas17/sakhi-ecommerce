@@ -139,7 +139,7 @@ More rules:
 - Stock changes do not raise the variant's `version`, and updating `sold_out_at` does not raise the product's, so a sale never makes someone's open edit fail.
 - Confirming needs at least `q` free pieces, otherwise 409 `INSUFFICIENT_STOCK`.
 - A shopper can request only when the product is `PUBLISHED` and the variant is active and `AVAILABLE`. When the variant is `RESERVED`, the storefront shows "Reserved" for that colour and offers the WhatsApp button only.
-- **Quoted price:** when a reservation is created, by a shopper or an admin, the backend stores the variant's effective price (§5.2) per piece in `quoted_price_paise`. It never changes afterwards, whatever happens to the price or the sale.
+- **Quoted price:** when a reservation is created, by a shopper or an admin, the backend stores the variant's effective price (§5.2) per piece in `quoted_price_paise`. For a manual reservation the admin can enter the agreed price per piece instead. The quoted price never changes afterwards, whatever happens to the price or the sale.
 - A shopper's request also carries the price they saw. If it differs from the current effective price, higher or lower, nothing is created and the answer is 409 `PRICE_CHANGED` with the current price, so the shopper can confirm it and send the request again. A repeat request for a reservation that already exists returns that one, with its own quoted price, without comparing prices.
 - Completing a reservation uses the quoted price as the sale's `unit_price_paise`, unless the admin enters another one.
 - More `PENDING` requests than free pieces can exist for a variant (a waitlist). The admin chooses which to confirm.
@@ -148,7 +148,7 @@ More rules:
 - Admin "mark sold" (walk-in or WhatsApp sale without a reservation) takes a quantity and uses free pieces only. It reduces `stock_on_hand` and creates a `sale`. Held pieces must be completed or cancelled through their reservation.
 - Admin "undo sale" voids the `sale` and adds its pieces back to `stock_on_hand`. A linked reservation stays `COMPLETED`. A sale can be voided once.
 - Invalid transitions return 409 with a stable error code.
-- Every transition, sale, and void writes an audit log row.
+- Every transition, sale, and void writes an audit log row. The row for a manual reservation holds its quoted price, the effective price at that moment, and whether the admin entered the price.
 
 Ownership: `InventoryService` (in `product`) owns the locks and the counters. The reservation state machine calls it and never writes counters itself. When a variant sells out, `InventoryService` publishes an event that `reservation` handles synchronously inside the same transaction, so the two features do not depend on each other in a circle.
 
@@ -349,7 +349,7 @@ Sessions (all times are typed configuration):
 **Reservations**
 - `GET /reservations` (filters: `status`, `productId`, `variantId`, `phone`, `source`, date range; paginated; includes `quotedPricePaise`, and free pieces and waitlist count for the variant)
 - `GET /reservations/{id}`
-- `POST /reservations` `{variantId, quantity, name, phone, source, holdHours?, note?}` (manual; creates `CONFIRMED`; the backend sets the quoted price)
+- `POST /reservations` `{variantId, quantity, name, phone, source, quotedPricePaise?, holdHours?, note?}` (manual; creates `CONFIRMED`). `quotedPricePaise` is the agreed price per piece and must be above 0; without it the current effective price is used. The audit entry records it (§5.3)
 - `POST /reservations/{id}/confirm` `{holdHours?}`, `/cancel` `{reason}`, `/complete` `{unitPricePaise?}`, `/extend` `{holdExpiresAt}`. Without `unitPricePaise`, completing uses the quoted price
 - `PATCH /reservations/{id}` `{adminNotes}`
 - `GET /reservations/summary` → counts by status, used for the "new requests" badge
@@ -420,7 +420,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 | `/products` | Table with search by name or code, filters, quick status |
 | `/products/new`, `/products/$id` | Form: details, taxonomy, care, publish controls. Sale label and care are picked from lists, and a new one can be added in a small dialog without leaving the form or losing what was typed. Pricing: "Same price for all colours" switch, on by default. Colours section: add a variant by choosing 1 to 5 colours in order (the first is the main colour; if another variant has the same colours in a different order, the form warns "This saree already has these colours in a different order" and lets staff continue), set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text). Translations: name and description per language, with a button that fills in drafts (§16.3) |
 | `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, quoted price, free pieces, and waitlist count. Actions: confirm, cancel, complete (with the quoted price filled in, editable), extend. "Call" and "WhatsApp" links for the customer |
-| `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
+| `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers. Optional agreed price per piece; the form shows the current price, which is used when the field is left empty |
 | `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
 | `/analytics` | Overview chart, product table, sales by channel, inventory, insights |
 | `/taxonomy` | Manage categories, fabrics, colours, occasions, sale labels, care options, and their translated names. `STAFF` can view and add; only `OWNER` sees the controls to edit, reorder, turn on or off, and delete |
