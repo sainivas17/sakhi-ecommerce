@@ -36,6 +36,18 @@ public class ProductImage extends BaseEntity {
     primary = true;
   }
 
+  void makeSecondary() {
+    primary = false;
+  }
+
+  void describe(String newAltText) {
+    altText = newAltText;
+  }
+
+  void moveTo(int position) {
+    sortOrder = position;
+  }
+
   public UUID variantId() {
     return variantId;
   }

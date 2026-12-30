@@ -86,7 +86,7 @@ Availability is **derived, never stored or set by hand**:
 
 Rules:
 - Publishing requires: name, code, category, and at least one active variant. Every active variant needs at least one colour, an MRP, and at least one image with alt text. Quantity may be 0.
-- A published product must stay complete: an edit that would break these rules (removing the category, turning off or deleting the last active variant, turning on one without a photo) is rejected with 409 `PRODUCT_NOT_PUBLISHABLE`. Unpublish it first.
+- A published product must stay complete: an edit that would break these rules (removing the category, turning off or deleting the last active variant, turning on one without a photo, deleting the last photo with alt text of an active variant, or emptying its alt text) is rejected with 409 `PRODUCT_NOT_PUBLISHABLE`. Unpublish it first.
 - A variant added to a published product starts turned off, because it has no photos yet.
 - `published_at` is the first publish and is never cleared. Unpublishing makes a published or archived product a draft; an archived one can also be published directly.
 - Product `code` (for example `SR-0142`) is auto-generated from a sequence, editable until first publish, then immutable. Unique.
@@ -211,7 +211,7 @@ All tables have `id uuid` primary key (except `event`, and `product_term`, `prod
 
 In both, `locale` is `hi`, `te`, `kn` or `ml` (check constraint). English stays in `product` and `term`. The rules are in §16.3.
 
-**product_image**: `variant_id` FK, `storage_key`, `width`, `height`, `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index), plus a full index on `variant_id`.
+**product_image**: `variant_id` FK, `storage_key` (unique), `width`, `height` (in pixels, as the photo is displayed), `bytes`, `content_type`, `alt_text`, `sort_order`, `is_primary`. One primary image per variant (partial unique index), plus a full index on `variant_id`.
 
 **reservation**
 - `reference` (unique, 6 characters, human-friendly, no ambiguous letters)
@@ -247,7 +247,7 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 ### 7.1 Conventions
 
 - **Errors:** RFC 9457 Problem Details plus `code` (stable, upper snake case) and, for validation, `errors: [{field, message}]`.
-  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRICE_CHANGED`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `CONFLICT`.
+  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRICE_CHANGED`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `STORAGE_UNAVAILABLE` (503), `CONFLICT`.
 - **Pagination:** `?page=0&size=24` (max size 60). A `page` over 35,791,393, where row positions no longer fit in an integer, is 400 `VALIDATION_FAILED`. Response `{items, page, size, totalItems, totalPages}`.
 - **Public DTOs never contain:** piece counts, phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
 
@@ -324,15 +324,22 @@ Sessions (all times are typed configuration):
 - `POST /variants/{variantId}/adjust-stock` `{delta, reason, note?, expectedStockOnHand}`. 409 `CONFLICT` with the current count in `stockOnHand` when it is not the expected one, 409 `INSUFFICIENT_STOCK` when fewer pieces would be left than are held
 - `POST /variants/{variantId}/mark-sold` `{quantity, channel, unitPricePaise?}`
 - `GET /sales` (filters: date range, `productId`, `channel`; paginated), `POST /sales/{id}/void` `{reason}`
-- Admin DTOs include `stockOnHand`, `stockReserved`, and `stockFree`.
+- Admin DTOs include `stockOnHand`, `stockReserved`, and `stockFree`, and `images [{id, url, width, height, altText, isPrimary}]` with the primary one first.
 
 **Images**
 - `POST /variants/{variantId}/images/upload-url` `{contentType, bytes}` → `{uploadUrl, storageKey, expiresAt}`
-- `POST /variants/{variantId}/images` `{storageKey, altText}` → backend checks the object exists, type, size, reads dimensions
-- `PATCH /variants/{variantId}/images/{imageId}` `{altText?, isPrimary?}`
-- `PUT /variants/{variantId}/images/order` `{imageIds: []}`
-- `DELETE /variants/{variantId}/images/{imageId}`
-- Limits: JPEG, PNG, WebP; 8 MB each; 8 images per colour.
+- `POST /variants/{variantId}/images` `{storageKey, altText}` → 201 with the image. Confirms an upload, after the checks below
+- `PATCH /variants/{variantId}/images/{imageId}` `{altText?, isPrimary?}`. `isPrimary` can only be `true`; it replaces the primary image
+- `PUT /variants/{variantId}/images/order` `{imageIds: []}`. Every image of the colour exactly once. The primary one is still shown first
+- `DELETE /variants/{variantId}/images/{imageId}`. The next image takes over from a deleted primary one
+- All of these are open to `OWNER` and `STAFF`.
+- Limits: JPEG, PNG, WebP; 8 MB and 40 megapixels each; 8 images per colour (409 `CONFLICT`, checked at both steps).
+- **Upload:** the browser sends the file with PUT straight to storage. The URL lasts 10 minutes and accepts only the type, exact size and location it was made for: `pending/<variant id>/<random id>`. Pending files older than 24 hours are deleted by an hourly job.
+- **Checks on confirm:** the key belongs to this colour; the file is at most 8 MB; its contents, not its declared type, are JPEG, PNG or WebP; its dimensions, read before decoding, are within the limit; it has no GPS data in EXIF or XMP, also not in extra pictures inside a JPEG; its EXIF data is readable, and there at most once in a PNG or WebP and 100 times in a JPEG; a JPEG is stored in at most 30 scans and has at most 1,000 metadata segments (APP1 and APP2), because more of them can keep the decoder busy for hours; a PNG has no EXIF or XMP stored as hexadecimal text, and its compressed parts unpack to at most 4 MB; a WebP is not animated and its picture has the size its header claims; and it decodes completely. A failed check is 400 `VALIDATION_FAILED` on `storageKey` with the reason.
+- **Saving:** the checked bytes are stored as `images/<random id>`, with the same random id, the content type found by the check, and `Cache-Control: public, max-age=31536000, immutable`. `width` and `height` follow the EXIF rotation. Then the pending file is deleted.
+- **Repeating a confirm** returns the image saved the first time, with 200 instead of 201.
+- `altText` may be empty until the saree is published (§5.1). The first image of a colour becomes its primary one.
+- No storage calls inside a database transaction. The files of a deleted image or colour are deleted after commit; if that fails it is logged, and an unused file stays behind.
 
 **Taxonomy** (all six term types)
 - `GET /terms` (filters: `type`, `active`, `q` by name; paginated)
@@ -454,7 +461,7 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 - The refresh cookie's `Secure` flag may be off only in the `local` profile. The backend refuses to start otherwise.
 - First admin is created at startup from `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` only when no admin exists.
 - Rate limits (in-memory token buckets in v1): login 5 per 15 minutes per IP + email (cleared by a successful login) and 20 failures per 15 minutes per IP across all emails; `POST /reservations` 5 per hour per IP; `POST /events` 60 per minute per IP. Translation drafts are limited per admin (typed configuration). Trust `X-Forwarded-For` only from the known proxy (`TRUSTED_PROXIES`).
-- Uploads: validate content type and size on both the presign and confirm steps; random storage keys; no public write access to the bucket.
+- Uploads: validate content type and size on both the presign and confirm steps, and the real contents on confirm (§7.3, Images); reject photos with GPS data; random storage keys; no public write access to the bucket. The backend sets the stored content type, never the browser. The backend does not check videos attached to a photo (motion photos), which can hold a location of their own; the admin app removes them when it converts the photo (roadmap slice 3.4).
 - Customer name and phone are personal data: admin-only, masked in logs, never in URLs, never in public responses. The privacy page says what is collected and why. Check legal obligations for customer data before launch.
 - Secrets only in environment variables. Dependency scanning in CI.
 - Database backups: daily, with a tested restore.
@@ -480,7 +487,7 @@ Event types: `PRODUCT_VIEW`, `WISHLIST_ADD`, `WISHLIST_REMOVE`, `SHARE_CLICK`, `
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD` | backend | Postgres |
 | `JWT_SECRET` | backend | Signing access tokens. At least 32 bytes |
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` | backend | First admin |
-| `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_REGION` | backend | Object storage |
+| `STORAGE_ENDPOINT`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_REGION` | backend | Object storage. Admin browsers upload to `STORAGE_ENDPOINT`, so it must be reachable from them |
 | `IMAGE_BASE_URL` | backend, storefront | CDN base for image URLs |
 | `CORS_ALLOWED_ORIGINS` | backend | Storefront and admin origins, comma-separated |
 | `ADMIN_ORIGIN` | backend | The admin app's origin: the only one that may call the admin API from a browser and send the refresh cookie |
@@ -498,6 +505,9 @@ Profiles: `local`, `test`, `prod`. Keep `.env.example` files current.
 ## 14. Deployment (decide in slice 8.3)
 
 - **Images:** Cloudflare R2 behind a custom domain.
+  - Images are served with `X-Content-Type-Options: nosniff`, set as a response header rule on the image domain, so a browser never treats a file as anything but its stored type.
+  - The image domain serves only `images/`. Block `pending/`, which holds files that are not checked yet.
+  - The bucket's CORS rule allows `PUT` with the `Content-Type` header from `ADMIN_ORIGIN` only.
 - **Admin:** static hosting (Cloudflare Pages).
 - **Storefront:** a host that runs Next.js server rendering (Vercel, or Cloudflare via the OpenNext adapter). Check current support and pricing before choosing.
 - **Backend:** a container host with managed PostgreSQL. Ship a Dockerfile.

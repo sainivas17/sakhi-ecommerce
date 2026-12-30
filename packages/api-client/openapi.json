@@ -1617,6 +1617,465 @@
         "tags" : [ "Admin products" ]
       }
     },
+    "/api/v1/admin/variants/{variantId}/images" : {
+      "post" : {
+        "description" : "Checks the file first. The first photo becomes the primary one. Safe to repeat: the same upload is added once.",
+        "operationId" : "confirmImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConfirmImageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImageResponse"
+                }
+              }
+            },
+            "description" : "This upload was already added"
+          },
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImageResponse"
+                }
+              }
+            },
+            "description" : "Added"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: the colour already has 8 photos"
+          },
+          "503" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "STORAGE_UNAVAILABLE"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Add an uploaded photo to a colour",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/variants/{variantId}/images/order" : {
+      "put" : {
+        "description" : "The primary photo is still shown first.",
+        "operationId" : "reorderImages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderImagesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Reordered"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Put the photos of a colour in a new order",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/variants/{variantId}/images/upload-url" : {
+      "post" : {
+        "description" : "It works for a short time, for one file of this type and size. Confirm the upload afterwards.",
+        "operationId" : "createImageUploadUrl",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UploadUrlRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UploadUrlResponse"
+                }
+              }
+            },
+            "description" : "Where to send the file"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: the colour already has 8 photos"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Get a URL to upload a photo to",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/variants/{variantId}/images/{imageId}" : {
+      "delete" : {
+        "description" : "If it was the primary one, the next photo takes over.",
+        "operationId" : "deleteImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Delete a photo",
+        "tags" : [ "Admin products" ]
+      },
+      "patch" : {
+        "operationId" : "updateImage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "imageId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateImageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImageResponse"
+                }
+              }
+            },
+            "description" : "Changed"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Change the alt text of a photo, or make it the primary one",
+        "tags" : [ "Admin products" ]
+      }
+    },
     "/api/v1/products" : {
       "get" : {
         "description" : "Different filters must all match. Colour, price and on-sale must match on the same colour version. Sold-out sarees come last in every order.",
@@ -2042,6 +2501,22 @@
         },
         "required" : [ "email", "id", "name", "role" ]
       },
+      "ConfirmImageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "altText" : {
+            "type" : "string",
+            "description" : "May be empty until the saree is published",
+            "maxLength" : 250,
+            "minLength" : 0
+          },
+          "storageKey" : {
+            "type" : "string",
+            "description" : "From the upload URL response"
+          }
+        },
+        "required" : [ "altText", "storageKey" ]
+      },
       "CreateProductRequest" : {
         "type" : "object",
         "properties" : {
@@ -2300,6 +2775,34 @@
         },
         "required" : [ "name", "slug" ]
       },
+      "ImageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "altText" : {
+            "type" : "string",
+            "description" : "Empty when not written yet"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "isPrimary" : {
+            "type" : "boolean"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "altText", "height", "id", "isPrimary", "url", "width" ]
+      },
       "LoginRequest" : {
         "type" : "object",
         "properties" : {
@@ -2498,7 +3001,7 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "enum" : [ "VALIDATION_FAILED", "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "CONFLICT", "INSUFFICIENT_STOCK", "PRODUCT_NOT_PUBLISHABLE", "RATE_LIMITED", "REQUEST_NOT_SUPPORTED", "INTERNAL_ERROR" ]
+            "enum" : [ "VALIDATION_FAILED", "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "CONFLICT", "INSUFFICIENT_STOCK", "PRODUCT_NOT_PUBLISHABLE", "RATE_LIMITED", "STORAGE_UNAVAILABLE", "REQUEST_NOT_SUPPORTED", "INTERNAL_ERROR" ]
           },
           "detail" : {
             "type" : "string"
@@ -2627,6 +3130,20 @@
           }
         },
         "required" : [ "accessToken", "expiresIn" ]
+      },
+      "ReorderImagesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "imageIds" : {
+            "type" : "array",
+            "description" : "Every photo of the colour once, in the new order",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "imageIds" ]
       },
       "ReorderTermsRequest" : {
         "type" : "object",
@@ -2955,6 +3472,20 @@
         },
         "required" : [ "colourHex", "id", "isActive", "name", "slug", "sortOrder", "type" ]
       },
+      "UpdateImageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "altText" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 250,
+            "minLength" : 0
+          },
+          "isPrimary" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "Only true. To change it back, make another photo the primary one"
+          }
+        }
+      },
       "UpdateProductRequest" : {
         "type" : "object",
         "properties" : {
@@ -3097,6 +3628,42 @@
         },
         "required" : [ "isActive", "mrpPaise", "version" ]
       },
+      "UploadUrlRequest" : {
+        "type" : "object",
+        "properties" : {
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The exact size of the file",
+            "exclusiveMinimum" : 0,
+            "maximum" : 8388608
+          },
+          "contentType" : {
+            "type" : "string",
+            "pattern" : "image/jpeg|image/png|image/webp"
+          }
+        },
+        "required" : [ "bytes", "contentType" ]
+      },
+      "UploadUrlResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "storageKey" : {
+            "type" : "string",
+            "description" : "Send this to confirm the upload"
+          },
+          "uploadUrl" : {
+            "type" : "string",
+            "format" : "uri",
+            "description" : "Send the file here with PUT, with the same Content-Type and size as requested"
+          }
+        },
+        "required" : [ "expiresAt", "storageKey", "uploadUrl" ]
+      },
       "VariantResponse" : {
         "type" : "object",
         "properties" : {
@@ -3121,6 +3688,13 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "images" : {
+            "type" : "array",
+            "description" : "The primary one first",
+            "items" : {
+              "$ref" : "#/components/schemas/ImageResponse"
+            }
           },
           "isActive" : {
             "type" : "boolean"
@@ -3167,7 +3741,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "availability", "code", "colourIds", "colourKey", "id", "isActive", "mrpPaise", "saleEndsAt", "saleLabelId", "salePricePaise", "saleStartsAt", "sortOrder", "stockFree", "stockOnHand", "stockReserved", "version" ]
+        "required" : [ "availability", "code", "colourIds", "colourKey", "id", "images", "isActive", "mrpPaise", "saleEndsAt", "saleLabelId", "salePricePaise", "saleStartsAt", "sortOrder", "stockFree", "stockOnHand", "stockReserved", "version" ]
       }
     },
     "securitySchemes" : {

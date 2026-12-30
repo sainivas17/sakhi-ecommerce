@@ -9,6 +9,13 @@ spring:
 sareestore:
   images:
     base-url: https://images.example.com
+  storage:
+    # The rest comes from the MinIO container (MinioTestcontainersConfiguration).
+    region: us-east-1
+    bucket: saree-images
+  uploads:
+    # Tests run the cleanup themselves.
+    cleanup-cron: '-'
   jwt:
     secret: integration-tests-only-jwt-signing-key
   web:

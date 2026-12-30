@@ -36,7 +36,12 @@ class CatalogueAccessIntegrationTest extends AbstractCatalogueApiTest {
     "PUT, /products/{id}/pricing",
     "PUT, /variants/{id}",
     "DELETE, /variants/{id}",
-    "POST, /variants/{id}/adjust-stock"
+    "POST, /variants/{id}/adjust-stock",
+    "POST, /variants/{id}/images/upload-url",
+    "POST, /variants/{id}/images",
+    "PATCH, /variants/{id}/images/{id}",
+    "PUT, /variants/{id}/images/order",
+    "DELETE, /variants/{id}/images/{id}"
   })
   void everyEndpoint_needsATokenWithAnAdminRole(String method, String path) throws Exception {
     String url = "/api/v1/admin" + path.replace("{id}", ID);

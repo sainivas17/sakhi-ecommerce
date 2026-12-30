@@ -91,10 +91,11 @@ public final class CatalogueRows {
         insert into product_image
           (id, variant_id, storage_key, width, height, bytes, content_type, alt_text, is_primary,
            created_at, updated_at)
-        values (?, ?, 'key', 1, 1, 1, 'image/jpeg', 'Saree', ?, now(), now())
+        values (?, ?, ?, 1, 1, 1, 'image/jpeg', 'Saree', ?, now(), now())
         """,
         UUID.randomUUID(),
         variantId,
+        unique("key"),
         isPrimary);
   }
 

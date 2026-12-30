@@ -51,10 +51,15 @@ public class AdminVariantController {
 
   private final VariantService variantService;
   private final InventoryService inventoryService;
+  private final AdminResponses adminResponses;
 
-  public AdminVariantController(VariantService variantService, InventoryService inventoryService) {
+  public AdminVariantController(
+      VariantService variantService,
+      InventoryService inventoryService,
+      AdminResponses adminResponses) {
     this.variantService = variantService;
     this.inventoryService = inventoryService;
+    this.adminResponses = adminResponses;
   }
 
   @Operation(
@@ -79,7 +84,7 @@ public class AdminVariantController {
       @PathVariable UUID variantId,
       @Valid @RequestBody UpdateVariantRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return VariantResponse.from(
+    return adminResponses.of(
         variantService.update(AdminTokens.adminUserId(accessToken), variantId, request.toEdit()));
   }
 
@@ -125,7 +130,7 @@ public class AdminVariantController {
       @PathVariable UUID variantId,
       @Valid @RequestBody AdjustStockRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return VariantResponse.from(
+    return adminResponses.of(
         inventoryService.adjustStock(
             AdminTokens.adminUserId(accessToken), variantId, request.toAdjustment()));
   }

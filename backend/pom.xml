@@ -17,6 +17,8 @@
 	<properties>
 		<java.version>21</java.version>
 		<springdoc.version>3.2.0</springdoc.version>
+		<aws-sdk.version>2.61.9</aws-sdk.version>
+		<imageio-webp.version>3.15.3</imageio-webp.version>
 		<archunit.version>1.5.1</archunit.version>
 		<error-prone.version>2.52.0</error-prone.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
@@ -64,6 +66,25 @@
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- Object storage: presigned upload URLs, for MinIO and Cloudflare R2 (SPEC §4). -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<version>${aws-sdk.version}</version>
+			<exclusions>
+				<!-- Only the asynchronous client needs it. -->
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<!-- Decodes WebP, which Java cannot do itself. -->
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>${imageio-webp.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -114,6 +135,11 @@
 		<dependency>
 			<groupId>org.testcontainers</groupId>
 			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-minio</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- Layering rules from STANDARDS §2.1, run as tests. -->

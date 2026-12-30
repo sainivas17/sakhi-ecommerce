@@ -1,5 +1,6 @@
 package com.sareestore.product.api;
 
+import com.sareestore.media.domain.ImageDetails;
 import com.sareestore.product.domain.Availability;
 import com.sareestore.product.domain.Product;
 import com.sareestore.product.domain.ProductWithVariants;
@@ -9,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema.RequiredMode;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -63,7 +65,7 @@ public record ProductResponse(
         List<VariantResponse> variants,
     @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
 
-  static ProductResponse from(ProductWithVariants saree) {
+  static ProductResponse from(ProductWithVariants saree, Map<UUID, List<ImageDetails>> images) {
     Product product = saree.product();
     return new ProductResponse(
         product.id(),
@@ -83,7 +85,10 @@ public record ProductResponse(
         saree.availability(),
         product.publishedAt(),
         product.soldOutAt(),
-        saree.variants().stream().map(VariantResponse::from).toList(),
+        saree.variants().stream()
+            .map(variant ->
+                VariantResponse.from(variant, images.getOrDefault(variant.id(), List.of())))
+            .toList(),
         product.version());
   }
 }

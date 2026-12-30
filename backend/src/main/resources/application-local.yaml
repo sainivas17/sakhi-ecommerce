@@ -12,6 +12,12 @@ spring:
 sareestore:
   images:
     base-url: ${IMAGE_BASE_URL:http://localhost:9000/saree-images}
+  storage:
+    endpoint: ${STORAGE_ENDPOINT:http://localhost:9000}
+    region: ${STORAGE_REGION:us-east-1}
+    bucket: ${STORAGE_BUCKET:saree-images}
+    access-key: ${STORAGE_ACCESS_KEY:sareestore}
+    secret-key: ${STORAGE_SECRET_KEY:sareestore-local}
   jwt:
     secret: ${JWT_SECRET:local-development-only-jwt-signing-key}
   bootstrap-admin:

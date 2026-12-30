@@ -33,6 +33,12 @@ server:
       internal-proxies: ${sareestore.web.trusted-proxies}
 
 sareestore:
+  uploads:
+    url-lifetime: 10m
+    pending-lifetime: 24h
+    # Every hour, at a quarter past.
+    cleanup-cron: 0 15 * * * *
+    max-concurrent-checks: 2
   auth:
     access-token-lifetime: 15m
     # Renewed on each rotation, up to max-session-length after login.

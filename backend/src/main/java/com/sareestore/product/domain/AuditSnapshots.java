@@ -1,5 +1,6 @@
 package com.sareestore.product.domain;
 
+import com.sareestore.media.domain.ImageDetails;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +12,7 @@ final class AuditSnapshots {
 
   static final String PRODUCT = "PRODUCT";
   static final String VARIANT = "PRODUCT_VARIANT";
+  static final String IMAGE = "PRODUCT_IMAGE";
 
   private AuditSnapshots() {}
 
@@ -86,6 +88,19 @@ final class AuditSnapshots {
 
   static Map<String, Object> orderOf(List<UUID> variantIds) {
     return Map.of("variantIds", ids(variantIds));
+  }
+
+  static Map<String, Object> imageOrderOf(List<UUID> imageIds) {
+    return Map.of("imageIds", ids(imageIds));
+  }
+
+  static Map<String, Object> of(ImageDetails image) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("variantId", image.variantId().toString());
+    values.put("storageKey", image.storageKey());
+    values.put("altText", image.altText());
+    values.put("isPrimary", image.primary());
+    return values;
   }
 
   private static List<String> ids(List<UUID> ids) {

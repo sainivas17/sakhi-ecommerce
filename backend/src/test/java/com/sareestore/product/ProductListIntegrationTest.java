@@ -79,10 +79,10 @@ class ProductListIntegrationTest extends AbstractStorefrontTest {
                                     {"slug": "gold", "name": "Gold", "hex": "#B3202A"}],
                         "mrpPaise": 300000, "effectivePricePaise": 200000, "discountPercent": 33,
                         "saleLabel": "Festive offer",
-                        "primaryImage": {"url": "https://images.example.com/key", "width": 1,
+                        "primaryImage": {"url": "%s", "width": 1,
                                          "height": 1, "alt": "Saree"}}}]}
                     """
-                        .formatted(productId, onSale, held, onSale),
+                        .formatted(productId, onSale, held, onSale, photoUrl(onSale)),
                     JsonCompareMode.STRICT));
   }
 

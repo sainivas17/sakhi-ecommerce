@@ -1,6 +1,6 @@
 -- Sample catalogue for local development. Only the `local` profile reads this folder.
 -- Safe to run again: rows that already exist are left alone.
--- The image files do not exist until slice 2.1, so pictures are broken until then.
+-- It has no image files, so pictures are broken until you upload your own.
 
 insert into term (id, type, name, slug, sort_order, colour_hex, created_at, updated_at)
 select uuidv7(), type, name, slug, sort_order, colour_hex, now(), now()

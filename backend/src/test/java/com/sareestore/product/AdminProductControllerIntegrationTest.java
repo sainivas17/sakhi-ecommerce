@@ -401,8 +401,8 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
     long queries =
         queryCounter.countDuring(() -> fetch(PRODUCTS + "?size=3").andExpect(status().isOk()));
 
-    // The page, its total, the occasions, and the variants with their colours.
-    assertThat(queries).isEqualTo(4);
+    // The page, its total, the occasions, the variants with their colours, and the photos.
+    assertThat(queries).isEqualTo(5);
   }
 
   private ResultActions update(UUID id, Map<String, Object> body) throws Exception {

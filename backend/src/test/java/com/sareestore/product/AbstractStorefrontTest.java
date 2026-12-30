@@ -79,6 +79,13 @@ abstract class AbstractStorefrontTest extends AbstractCatalogueApiTest {
     return id;
   }
 
+  /** Where shoppers find the only photo of a variant. */
+  String photoUrl(UUID variantId) {
+    return "https://images.example.com/"
+        + jdbcTemplate.queryForObject(
+            "select storage_key from product_image where variant_id = ?", String.class, variantId);
+  }
+
   /** Later ones are newer. */
   void publish(UUID productId) throws Exception {
     clock.advance(Duration.ofMinutes(1));

@@ -1,5 +1,6 @@
 package com.sareestore.product.api;
 
+import com.sareestore.media.domain.ImageDetails;
 import com.sareestore.product.domain.Availability;
 import com.sareestore.product.domain.ProductVariant;
 import com.sareestore.product.domain.VariantPricing;
@@ -40,9 +41,11 @@ public record VariantResponse(
     @Schema(requiredMode = RequiredMode.REQUIRED) Availability availability,
     @Schema(requiredMode = RequiredMode.REQUIRED) boolean isActive,
     @Schema(requiredMode = RequiredMode.REQUIRED) int sortOrder,
+    @Schema(description = "The primary one first", requiredMode = RequiredMode.REQUIRED)
+        List<ImageResponse> images,
     @Schema(requiredMode = RequiredMode.REQUIRED) long version) {
 
-  static VariantResponse from(ProductVariant variant) {
+  static VariantResponse from(ProductVariant variant, List<ImageDetails> images) {
     VariantPricing pricing = variant.pricing();
     return new VariantResponse(
         variant.id(),
@@ -60,6 +63,7 @@ public record VariantResponse(
         variant.availability(),
         variant.isActive(),
         variant.sortOrder(),
+        images.stream().map(ImageResponse::from).toList(),
         variant.version());
   }
 }

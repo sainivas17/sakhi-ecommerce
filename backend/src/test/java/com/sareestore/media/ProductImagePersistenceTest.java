@@ -1,6 +1,7 @@
 package com.sareestore.media;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sareestore.media.domain.ProductImage;
 import com.sareestore.media.domain.StoredFile;
@@ -11,6 +12,7 @@ import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class ProductImagePersistenceTest extends AbstractPersistenceTest {
@@ -44,5 +46,18 @@ class ProductImagePersistenceTest extends AbstractPersistenceTest {
     assertThat(reloaded.altText()).isEqualTo("Red silk saree");
     assertThat(reloaded.sortOrder()).isEqualTo(3);
     assertThat(reloaded.isPrimary()).isTrue();
+  }
+
+  @Test
+  void storageKey_whenAlreadyUsed_isRejectedByTheDatabase() {
+    UUID variantId = new CatalogueRows(jdbcTemplate).insertVariant();
+    StoredFile file = new StoredFile("images/one", 1200, 1600, 250_000, "image/jpeg");
+    productImageRepository.save(new ProductImage(variantId, file, "First", 1));
+    productImageRepository.flush();
+    productImageRepository.save(new ProductImage(variantId, file, "Second", 2));
+
+    assertThatThrownBy(productImageRepository::flush)
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasMessageContaining("product_image_storage_key_key");
   }
 }

@@ -14,7 +14,15 @@ public interface ProductImageRepository extends Repository<ProductImage, UUID> {
 
   ProductImage save(ProductImage entity);
 
+  void delete(ProductImage entity);
+
+  void flush();
+
   Optional<ProductImage> findById(UUID id);
+
+  Optional<ProductImage> findByFileStorageKey(String storageKey);
+
+  int countByVariantId(UUID variantId);
 
   @Query(
       """
@@ -30,6 +38,15 @@ public interface ProductImageRepository extends Repository<ProductImage, UUID> {
       order by image.primary desc, image.sortOrder, image.id
       """)
   List<ProductImage> findInDisplayOrder(Collection<UUID> variantIds);
+
+  /** In the order the admin gave them, wherever the primary one is. */
+  @Query(
+      """
+      select image from ProductImage image
+      where image.variantId = :variantId
+      order by image.sortOrder, image.id
+      """)
+  List<ProductImage> findByPosition(UUID variantId);
 
   @Modifying
   @Query("delete from ProductImage image where image.variantId = :variantId")

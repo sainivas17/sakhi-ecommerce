@@ -55,7 +55,7 @@ Habits that save usage:
 
 ## Phase 2: Images
 
-- [ ] **2.1 Image upload.** SPEC §7.3 (Images), §11. Images belong to a colour (variant). Presigned upload URL, confirm with server-side checks, alt text, primary, reorder, delete. MinIO locally, S3-compatible config for production.
+- [x] **2.1 Image upload.** SPEC §7.3 (Images), §11. Images belong to a colour (variant). Presigned upload URL, confirm with server-side checks, alt text, primary, reorder, delete. MinIO locally, S3-compatible config for production.
   Also from slice 1.4: deleting the last photo of an active colour on a published saree is rejected (409 `PRODUCT_NOT_PUBLISHABLE`), and so is an edit that removes its last alt text. Deleting a colour must also delete its stored files, after commit; until then only the image rows go.
   *Done when:* integration tests run against MinIO in Testcontainers, limits are enforced, and the last photo of an active colour on a published saree cannot be deleted.
 
@@ -64,7 +64,8 @@ Habits that save usage:
 - [ ] **3.1 Shell and auth.** SPEC §9, §16.2. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns. English message file, translation hook with typed keys, and the lint rule against hardcoded text.
 - [ ] **3.2 Taxonomy screens.** SPEC §9.
 - [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2. Table with search and filters; create and edit form with React Hook Form and Zod; variants with 1 to 5 ordered colours, quantities and stock adjustment; a warning, which staff can continue past, when another variant has the same colours in a different order; sale pricing; adding a sale label or care option from within the form; publish, unpublish, archive; server validation errors shown on fields.
-- [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Per colour. Upload with progress, drag to reorder, set primary, alt text, delete.
+- [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Per colour. Upload with progress, drag to reorder, set primary, alt text, delete. Before uploading, the browser resizes photos to at most 2400 px, converts them to WebP or JPEG and removes all metadata. It shows a clear message if it cannot read a HEIC file. Alt text is prefilled from the saree name and colours.
+  *Done when:* a test proves that a motion photo (a JPEG with an attached video) loses the video and its location data when the browser converts it.
 - [ ] **3.5 (review) Admin review.** Ask Claude to review Phases 1 to 3 against the spec for security, consistency, and missing tests. Fix what it finds.
 
 ## Phase 4: Storefront

@@ -349,6 +349,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/variants/{variantId}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an uploaded photo to a colour
+         * @description Checks the file first. The first photo becomes the primary one. Safe to repeat: the same upload is added once.
+         */
+        post: operations["confirmImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/variants/{variantId}/images/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the photos of a colour in a new order
+         * @description The primary photo is still shown first.
+         */
+        put: operations["reorderImages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/variants/{variantId}/images/upload-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a URL to upload a photo to
+         * @description It works for a short time, for one file of this type and size. Confirm the upload afterwards.
+         */
+        post: operations["createImageUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/variants/{variantId}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a photo
+         * @description If it was the primary one, the next photo takes over.
+         */
+        delete: operations["deleteImage"];
+        options?: never;
+        head?: never;
+        /** Change the alt text of a photo, or make it the primary one */
+        patch: operations["updateImage"];
+        trace?: never;
+    };
     "/api/v1/products": {
         parameters: {
             query?: never;
@@ -507,6 +588,12 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "STAFF";
         };
+        ConfirmImageRequest: {
+            /** @description May be empty until the saree is published */
+            altText: string;
+            /** @description From the upload URL response */
+            storageKey: string;
+        };
         CreateProductRequest: {
             /**
              * Format: uuid
@@ -629,6 +716,18 @@ export interface components {
             name: string;
             slug: string;
         };
+        ImageResponse: {
+            /** @description Empty when not written yet */
+            altText: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            isPrimary: boolean;
+            url: string;
+            /** Format: int32 */
+            width: number;
+        };
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -719,7 +818,7 @@ export interface components {
         };
         ProblemDetail: {
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "INSUFFICIENT_STOCK" | "PRODUCT_NOT_PUBLISHABLE" | "RATE_LIMITED" | "REQUEST_NOT_SUPPORTED" | "INTERNAL_ERROR";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "INSUFFICIENT_STOCK" | "PRODUCT_NOT_PUBLISHABLE" | "RATE_LIMITED" | "STORAGE_UNAVAILABLE" | "REQUEST_NOT_SUPPORTED" | "INTERNAL_ERROR";
             detail: string;
             errors?: components["schemas"]["FieldViolation"][];
             /** Format: uri */
@@ -776,6 +875,10 @@ export interface components {
              * @description Seconds until it expires
              */
             expiresIn: number;
+        };
+        ReorderImagesRequest: {
+            /** @description Every photo of the colour once, in the new order */
+            imageIds: string[];
         };
         ReorderTermsRequest: {
             /** @description Every term of the type once, in the new order */
@@ -898,6 +1001,11 @@ export interface components {
             /** @enum {string} */
             type: "CATEGORY" | "FABRIC" | "COLOUR" | "OCCASION" | "SALE_LABEL" | "CARE";
         };
+        UpdateImageRequest: {
+            altText?: string | null;
+            /** @description Only true. To change it back, make another photo the primary one */
+            isPrimary?: boolean | null;
+        };
         UpdateProductRequest: {
             /**
              * Format: uuid
@@ -972,6 +1080,25 @@ export interface components {
              */
             version: number;
         };
+        UploadUrlRequest: {
+            /**
+             * Format: int64
+             * @description The exact size of the file
+             */
+            bytes: number;
+            contentType: string;
+        };
+        UploadUrlResponse: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Send this to confirm the upload */
+            storageKey: string;
+            /**
+             * Format: uri
+             * @description Send the file here with PUT, with the same Content-Type and size as requested
+             */
+            uploadUrl: string;
+        };
         VariantResponse: {
             /** @enum {string} */
             availability: "AVAILABLE" | "RESERVED" | "SOLD_OUT";
@@ -981,6 +1108,8 @@ export interface components {
             colourKey: string;
             /** Format: uuid */
             id: string;
+            /** @description The primary one first */
+            images: components["schemas"]["ImageResponse"][];
             isActive: boolean;
             /** Format: int64 */
             mrpPaise: number;
@@ -2270,6 +2399,364 @@ export interface operations {
                 };
             };
             /** @description CONFLICT: the count changed, and stockOnHand is the current one. INSUFFICIENT_STOCK: fewer pieces would be left than are held */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    confirmImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmImageRequest"];
+            };
+        };
+        responses: {
+            /** @description This upload was already added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageResponse"];
+                };
+            };
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description CONFLICT: the colour already has 8 photos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reorderImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderImagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Reordered */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    createImageUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadUrlRequest"];
+            };
+        };
+        responses: {
+            /** @description Where to send the file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadUrlResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description CONFLICT: the colour already has 8 photos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    updateImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variantId: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateImageRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description UNAUTHENTICATED */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete */
             409: {
                 headers: {
                     [name: string]: unknown;

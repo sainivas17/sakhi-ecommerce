@@ -12,6 +12,12 @@ server:
 sareestore:
   images:
     base-url: ${IMAGE_BASE_URL}
+  storage:
+    endpoint: ${STORAGE_ENDPOINT}
+    region: ${STORAGE_REGION}
+    bucket: ${STORAGE_BUCKET}
+    access-key: ${STORAGE_ACCESS_KEY}
+    secret-key: ${STORAGE_SECRET_KEY}
   jwt:
     secret: ${JWT_SECRET}
   bootstrap-admin:

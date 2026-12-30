@@ -67,14 +67,17 @@ public class AdminProductController {
   private final ProductService productService;
   private final VariantService variantService;
   private final PublishingService publishingService;
+  private final AdminResponses adminResponses;
 
   public AdminProductController(
       ProductService productService,
       VariantService variantService,
-      PublishingService publishingService) {
+      PublishingService publishingService,
+      AdminResponses adminResponses) {
     this.productService = productService;
     this.variantService = variantService;
     this.publishingService = publishingService;
+    this.adminResponses = adminResponses;
   }
 
   @Operation(
@@ -99,9 +102,8 @@ public class AdminProductController {
           int page,
       @RequestParam(defaultValue = PageResponse.DEFAULT_SIZE) @Min(1) @Max(PageResponse.MAX_SIZE)
           int size) {
-    return PageResponse.from(
-        productService.list(new ProductFilter(visibility, availability, category, q), page, size),
-        ProductResponse::from);
+    return adminResponses.of(
+        productService.list(new ProductFilter(visibility, availability, category, q), page, size));
   }
 
   @Operation(
@@ -121,7 +123,7 @@ public class AdminProductController {
     ProductWithVariants created =
         productService.create(AdminTokens.adminUserId(accessToken), request.toDetails());
     return ResponseEntity.created(URI.create(PATH + "/" + created.product().id()))
-        .body(ProductResponse.from(created));
+        .body(adminResponses.of(created));
   }
 
   @Operation(operationId = "getProduct", summary = "Get one saree with its colours")
@@ -133,7 +135,7 @@ public class AdminProductController {
   @PreAuthorize(AdminAccess.ANY_ADMIN)
   @GetMapping("/{id}")
   public ProductResponse get(@PathVariable UUID id) {
-    return ProductResponse.from(productService.get(id));
+    return adminResponses.of(productService.get(id));
   }
 
   @Operation(
@@ -158,7 +160,7 @@ public class AdminProductController {
       @PathVariable UUID id,
       @Valid @RequestBody UpdateProductRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return ProductResponse.from(
+    return adminResponses.of(
         productService.update(
             AdminTokens.adminUserId(accessToken),
             id,
@@ -195,7 +197,7 @@ public class AdminProductController {
             request.toPricing(),
             request.initialQuantity());
     return ResponseEntity.created(URI.create(AdminVariantController.PATH + "/" + variant.id()))
-        .body(VariantResponse.from(variant));
+        .body(adminResponses.of(variant));
   }
 
   @Operation(operationId = "reorderVariants", summary = "Put the colours of a saree in a new order")
@@ -228,7 +230,7 @@ public class AdminProductController {
       @PathVariable UUID id,
       @Valid @RequestBody PricingRequest request,
       @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return ProductResponse.from(
+    return adminResponses.of(
         variantService.changePricing(
             AdminTokens.adminUserId(accessToken), id, request.toPricing()));
   }
@@ -250,8 +252,7 @@ public class AdminProductController {
   @PostMapping("/{id}/publish")
   public ProductResponse publish(
       @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return ProductResponse.from(
-        publishingService.publish(AdminTokens.adminUserId(accessToken), id));
+    return adminResponses.of(publishingService.publish(AdminTokens.adminUserId(accessToken), id));
   }
 
   @Operation(
@@ -267,8 +268,7 @@ public class AdminProductController {
   @PostMapping("/{id}/unpublish")
   public ProductResponse unpublish(
       @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return ProductResponse.from(
-        publishingService.unpublish(AdminTokens.adminUserId(accessToken), id));
+    return adminResponses.of(publishingService.unpublish(AdminTokens.adminUserId(accessToken), id));
   }
 
   @Operation(
@@ -284,7 +284,6 @@ public class AdminProductController {
   @PostMapping("/{id}/archive")
   public ProductResponse archive(
       @PathVariable UUID id, @Parameter(hidden = true) @AuthenticationPrincipal Jwt accessToken) {
-    return ProductResponse.from(
-        publishingService.archive(AdminTokens.adminUserId(accessToken), id));
+    return adminResponses.of(publishingService.archive(AdminTokens.adminUserId(accessToken), id));
   }
 }

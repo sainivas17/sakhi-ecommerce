@@ -19,6 +19,8 @@ public enum ErrorCode {
   INSUFFICIENT_STOCK(HttpStatus.CONFLICT, "There are not enough free pieces."),
   PRODUCT_NOT_PUBLISHABLE(HttpStatus.CONFLICT, "The product is missing something it needs."),
   RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Please try again later."),
+  STORAGE_UNAVAILABLE(
+      HttpStatus.SERVICE_UNAVAILABLE, "Photos cannot be saved right now. Please try again."),
   /**
    * A request the API does not support: wrong method (405), unacceptable response type (406),
    * unsupported media type (415) and similar. Framework responses keep their own status.

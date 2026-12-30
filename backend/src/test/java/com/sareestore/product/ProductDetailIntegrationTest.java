@@ -70,8 +70,9 @@ class ProductDetailIntegrationTest extends AbstractStorefrontTest {
         """;
     String image =
         """
-        {"url": "https://images.example.com/key", "width": 1, "height": 1, "alt": "Saree"}
-        """;
+        {"url": "%s", "width": 1, "height": 1, "alt": "Saree"}
+        """
+            .formatted(photoUrl(variantId));
     String price =
         """
         "mrpPaise": 300000, "effectivePricePaise": 300000, "discountPercent": 0, "saleLabel": null
