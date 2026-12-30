@@ -5,6 +5,7 @@ Catalogue and reservation site for a saree business. Shoppers browse, wishlist, 
 - Full spec: `docs/SPEC.md`
 - Build order: `docs/ROADMAP.md`
 - Coding standards (mandatory): `docs/STANDARDS.md`
+- Look and layout (mandatory for UI work): `docs/DESIGN.md`, with a picture of each screen in `docs/design/screens`
 
 Read only the spec sections a slice names. Do not load the whole spec unless asked.
 Before writing code, read the STANDARDS section for the side you are working on (§2 backend, §3 frontend). The convention lists below are a summary; STANDARDS.md wins on any conflict.
@@ -18,7 +19,7 @@ packages/ui         Shared React components (no framework imports)
 packages/api-client Types and client generated from the backend OpenAPI spec
 packages/config     Shared tsconfig, ESLint, Prettier, Tailwind tokens
 backend             Spring Boot REST API (Maven), package-by-feature
-docs                SPEC.md, ROADMAP.md, STANDARDS.md
+docs                SPEC.md, ROADMAP.md, STANDARDS.md, DESIGN.md
 docker-compose.yml  Postgres + MinIO for local dev
 ```
 
@@ -70,6 +71,7 @@ pnpm i18n:check                 # from slice 4.6: missing keys and broken placeh
 
 ## Frontend conventions
 
+- All UI work follows `docs/DESIGN.md` and the screens the slice names. If they disagree with the spec, the spec wins: say so before building.
 - TypeScript strict, no `any`. API types come from `packages/api-client`; never handwrite them.
 - Tailwind CSS v4 with tokens from `packages/config`. Mobile-first.
 - Storefront: Server Components by default. Client components only for interaction (wishlist, filters, reserve form). Filters live in URL search params.

@@ -10,6 +10,7 @@ Paste this, with the slice number filled in:
 Implement slice <N> from docs/ROADMAP.md.
 Read only CLAUDE.md, that slice, the SPEC sections it lists, and the
 STANDARDS section for the side you are working on (§2 backend, §3 frontend).
+For UI work, also read docs/DESIGN.md and look at the screens the slice names.
 First give me a plan in 10 bullets or fewer and wait for my OK.
 Then implement it with tests, and run lint, typecheck and tests.
 Then run the standards-reviewer subagent on your changes and fix every blocker
@@ -61,18 +62,25 @@ Habits that save usage:
 
 ## Phase 3: Admin app
 
-- [ ] **3.1 Shell and auth.** SPEC §9, §16.2. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns. English message file, translation hook with typed keys, and the lint rule against hardcoded text.
-- [ ] **3.2 Taxonomy screens.** SPEC §9.
-- [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2. Table with search and filters; create and edit form with React Hook Form and Zod; variants with 1 to 5 ordered colours, quantities and stock adjustment; a warning, which staff can continue past, when another variant has the same colours in a different order; sale pricing; adding a sale label or care option from within the form; publish, unpublish, archive; server validation errors shown on fields.
-- [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Per colour. Upload with progress, drag to reorder, set primary, alt text, delete. Before uploading, the browser resizes photos to at most 2400 px, converts them to WebP or JPEG and removes all metadata. It shows a clear message if it cannot read a HEIC file. Alt text is prefilled from the saree name and colours.
-  *Done when:* a test proves that a motion photo (a JPEG with an attached video) loses the video and its location data when the browser converts it.
+Screens are in `docs/design/screens`, each as `<name>-desktop.webp` and `<name>-phone.webp`.
+
+- [ ] **3.0a Colour parts and per-colour list, backend.** SPEC §5.1, §5.2, §6 (product, product_variant_colour, product_image, store_settings), §7.2, §7.3 (Products, Colours and stock, Images), without collections. New migration. Parts and exact shades: `colours` replaces `colourIds` in the variant requests and responses. Photo labels, blouse length, opening hours in `GET /store`. `GET /products` returns one card per colour, and similar and lookup return the same card; this reworks the list, sort and search from slice 1.5. The `bodyColour`, `borderColour` and `available` filters, and admin search by colour name. Update the local seed data and run `pnpm gen:api`.
+  *Done when:* tests prove that existing data keeps working without a part, shade or label; `hex` is the exact shade when there is one and the list colour's otherwise; a wrong `shadeHex` is rejected; a repeated colour is accepted only as one `BODY` and one `BORDER`; the shade never changes filters, `colour_key` or codes; parts and shades can change after publishing but the colours cannot; a saree can be published without photo labels; every filter, the price sort, the count and paging work per colour; pages never repeat or skip a colour; a sold-out colour is listed only when the whole saree is sold out, and then last; a whole variant code lists only that colour; similar has one colour per saree; `available` leaves out held and sold-out colours; and drafts, inactive colours and piece counts still never leak.
+- [ ] **3.0b Collections, backend.** SPEC §5.1, §6 (term, collection_variant), §7.2, §7.3 (Products, Taxonomy). New migration. The `COLLECTION` term type with cover photo and "show on home", public and admin `GET /collections`, adding and removing colours, the `collection` filters, `collectionIds` on admin variants. Update the local seed data and run `pnpm gen:api`.
+  *Done when:* tests prove that the filter lists only the colours in the collection; a colour added to a saree later is not in it; deleting a collection leaves its sarees and colours unchanged, and deleting a colour or cover photo leaves the collection working; adding and removing twice is harmless; both roles, 401 and 403; `showOnHome` and `coverImageId` are rejected for other term types; and empty and inactive collections, and covers from colours that are not listed, never reach shoppers.
+- [ ] **3.1 Shell and auth.** SPEC §9, §16.2. The DESIGN.md tokens and the admin font. The sidebar, and the bottom bar on phones, as in every `admin-*` screen except `admin-reports`. Layout, navigation, login page, in-memory token, silent refresh, route guards by role, API client wiring, error and loading patterns. English message file, translation hook with typed keys, and the lint rule against hardcoded text.
+- [ ] **3.2 Taxonomy screens.** SPEC §9, §5.1, §7.3 (Taxonomy). Screen: `admin-collections`. The lists, and the collections page with order, show on home, cover photo, adding and removing single colours, and delete after a confirmation.
+- [ ] **3.3 Product list and form.** SPEC §9, §5.1, §5.2, §7.3 (Images), §14 (image CORS). Screens: `admin-sarees`, `admin-add-saree`. Table with search and filters; create and edit form with React Hook Form and Zod; variants with 1 to 5 ordered colours, quantities and stock adjustment; a warning, which staff can continue past, when another variant has the same colours in a different order; sale pricing; adding a sale label or care option from within the form; category; blouse length; collections; publish, unpublish, archive; server validation errors shown on fields.
+  Each colour can have a part and an exact shade, picked with a colour picker or by tapping one of the variant's photos. For that, this slice also adds uploading a photo. Before uploading, the browser resizes photos to at most 2400 px, converts them to WebP or JPEG and removes GPS and all other metadata. It shows a clear message if it cannot read a HEIC file. The server check stays.
+  *Done when:* tests prove that tapping a photo gives the shade at that point, for a new and for a saved photo; that a photo with GPS data has no metadata left when it is uploaded; and that a motion photo (a JPEG with an attached video) loses the video and its location data when the browser converts it.
+- [ ] **3.4 Image manager.** SPEC §9, §7.3 (Images). Screen: `admin-add-saree`. Per colour, on top of the upload from slice 3.3. Progress, drag to reorder, set primary, alt text, optional label, delete. Alt text is prefilled from the saree name, colour title and label.
 - [ ] **3.5 (review) Admin review.** Ask Claude to review Phases 1 to 3 against the spec for security, consistency, and missing tests. Fix what it finds.
 
 ## Phase 4: Storefront
 
-- [ ] **4.1 Shell and home.** SPEC §8.1, §8.2 (Mobile navigation), §16.1, §16.2. Layout, header, footer, sticky bottom navigation on phones, design tokens, home page sections, static pages as placeholders. Language routing, message files, translation hook and its server equivalent, and the header switcher, with only English enabled.
-- [ ] **4.2 Listing.** SPEC §8.1, §8.2. Product cards with one swatch per variant in its main colour, filters (several values each) and sort in URL params, pagination, empty states. Mobile filter drawer. When a shopper searches for a full saree code, clear the other filters.
-- [ ] **4.3 Detail page.** SPEC §8.2. Version picker with a small photo and the colour names of each variant, synced to `?colour=<colourKey>`, gallery with zoom, price and badges, details, similar sarees, sold-out and reserved states per variant.
+- [ ] **4.1 Shell and home.** SPEC §8.1, §8.2 (Mobile navigation), §16.1, §16.2. Screen: `store-home`. Layout, header, footer, sticky bottom navigation on phones, storefront font, home page with banner, collections and new arrivals, static pages as placeholders. Language routing, message files, translation hook and its server equivalent, and the header switcher, with only English enabled.
+- [ ] **4.2 Listing.** SPEC §8.1, §8.2. Screen: `store-list`. One card per colour with its colour title, filters (several values each, but one price range at a time), "In the shop now", and sort in URL params, pagination, empty states. Mobile filter drawer. When a shopper searches for a full saree code, clear the other filters.
+- [ ] **4.3 Detail page.** SPEC §8.2. Screen: `store-saree`. Heading and version picker with colour titles, a small photo of each variant, synced to `?colour=<colourKey>`, gallery with zoom, price and badges, details, similar sarees, sold-out and reserved states per variant.
 - [ ] **4.4 SEO and cache refresh.** SPEC §8.3, §8.4. Metadata, Open Graph, JSON-LD, sitemap, robots, `/api/revalidate`, and the backend webhook fired after commit.
   *Done when:* a link-preview debugger shows image, title, and price, and editing a product in admin updates the storefront within seconds.
 - [ ] **4.5 Languages, backend.** SPEC §6 (translation tables), §7.2, §7.3 (Translation), §16.3. First choose the translation provider: compare the candidates on real saree descriptions in all four languages, have someone who reads each language judge the results, and wait for approval. Then: migration, `translation` module with the provider behind an interface, draft endpoint, translations in the product and term endpoints, `?lang=` with English fallback, search in translated names.
@@ -82,7 +90,7 @@ Habits that save usage:
 
 ## Phase 5: Interest signals
 
-- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`. Add the `popular` sort to `GET /products` (SPEC §7.2), based on real views. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has events (SPEC §5.1).
+- [ ] **5.1 Events.** SPEC §6 (event), §7.2, §10. Migration, `POST /events`, bot filter, rate limit, retention job. Storefront tracker utility with batching and visitor id. Track `PRODUCT_VIEW` and `LIST_VIEW`. Add the `popular` sort to `GET /products` (SPEC §7.2), based on real views of each colour. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has events (SPEC §5.1).
 - [ ] **5.2 Wishlist.** SPEC §8.2. Persisted store of variant ids, heart button, `/wishlist` page hydrated by lookup, events.
 - [ ] **5.3 Share and WhatsApp.** SPEC §8.2. Share button, "I'm interested on WhatsApp", "Send my wishlist on WhatsApp", events. Unit tests for the message builder.
 
@@ -94,15 +102,15 @@ Habits that save usage:
   *Done when:* tests use a controllable clock to prove expiry and idempotency.
 - [ ] **6.3 Storefront reservation flow.** SPEC §8.2. Reserve form, success screen with reference and WhatsApp button, `/reservations` page, shopper cancel, error handling for unavailable products. The quoted price on the success screen and `/reservations`, and a step to confirm the new price on `PRICE_CHANGED`.
   *Done when:* tests prove the form sends the price that was shown, `PRICE_CHANGED` shows both prices and keeps what was typed, nothing is sent again until the shopper confirms, the second request carries the new price, and `/reservations` shows the quoted price.
-- [ ] **6.4 Admin reservations.** SPEC §9. Inbox with tabs, waitlist count, confirm, cancel, complete, extend, notes, manual reservation, new-request badge. The quoted price in the inbox, and filled in when completing. An optional agreed price per piece in the manual reservation form.
+- [ ] **6.4 Admin reservations.** SPEC §9. Screen: `admin-requests`. Inbox with tabs, waitlist count, confirm, cancel, complete, extend, notes, manual reservation, new-request badge. The quoted price in the inbox, and filled in when completing. An optional agreed price per piece in the manual reservation form.
   *Done when:* tests prove the inbox shows the quoted price rather than the current one, and that completing starts with it and sends another price when the admin changes it, and that the manual form sends the agreed price when entered and none when left empty.
 - [ ] **6.5 (review) Reservation review.** Ask Claude to try to break the reservation rules: races, double submits, expired holds, abuse. Fix what it finds.
 
 ## Phase 7: In-store and analytics
 
-- [ ] **7.1 In-store view.** SPEC §9. Available-now grid, search by code, pieces left, quick mark sold and reserve, undo sale, phone-friendly.
+- [ ] **7.1 In-store view.** SPEC §9. Screen: `admin-shop`. Available-now grid, search by code, pieces left, quick mark sold and reserve, undo sale, phone-friendly.
 - [ ] **7.2 Analytics backend.** SPEC §7.3 (Analytics), §10. Overview, products, sales by channel, inventory, insights.
-- [ ] **7.3 Dashboard and analytics screens.** SPEC §9.
+- [ ] **7.3 Dashboard and analytics screens.** SPEC §9. Screen: `admin-reports`, inside the admin sidebar.
 - [ ] **7.4 Settings and users.** SPEC §7.3, §9. Store settings and admin user management, OWNER only.
 
 ## Phase 8: Hardening and launch
