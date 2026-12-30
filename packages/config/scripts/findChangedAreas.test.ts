@@ -30,6 +30,13 @@ describe('findChangedAreas', () => {
     },
   );
 
+  it('selects both for the API description, which each side checks', () => {
+    expect(findChangedAreas(['packages/api-client/openapi.json'])).toEqual({
+      backend: true,
+      frontend: true,
+    });
+  });
+
   it('selects neither for documentation', () => {
     expect(findChangedAreas(['docs/ROADMAP.md', 'CLAUDE.md'])).toEqual({
       backend: false,

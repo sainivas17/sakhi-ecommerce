@@ -51,7 +51,7 @@ Habits that save usage:
   *Done when:* tests cover publish validation, immutability of codes and slug, version conflicts, every availability case in §5.1, rejected stock adjustments, 1 and 5 colours accepted but 0, 6 and repeated ones rejected, a duplicate `colour_key` on one product rejected, the same colours in a different order accepted, a variant code already in use returning 409, code and `colour_key` following the colour order, and the migration converting existing rows.
 - [x] **1.5 Products, public side.** SPEC §5.1, §5.2, §7.2. List with filters (including `featured`), sort (without `popular`), pagination, search; detail; similar; lookup; sitemap; `GET /store`. Computed price fields.
   *Done when:* tests prove drafts, archived products, inactive colours, and piece counts never leak, each product appears once in a listing, the colour filter matches any of a variant's colours and picks the matching variant, values within one filter combine with OR and different filters with AND, colour, price and on-sale match on the same variant, colours come back in order, sold-out visibility rules hold, sold-out colours are ignored unless the whole product is sold out, fully sold-out products come last in every sort, pages never repeat or skip a product, and every search word must match somewhere.
-- [ ] **1.6 API client generation.** SPEC §4. Export OpenAPI, generate TypeScript types and a typed fetch client into `packages/api-client`, add `pnpm gen:api`, and a CI check that fails when it is stale.
+- [x] **1.6 API client generation.** SPEC §4. Export OpenAPI, generate TypeScript types and a typed fetch client into `packages/api-client`, add `pnpm gen:api`, and a CI check that fails when it is stale.
 
 ## Phase 2: Images
 

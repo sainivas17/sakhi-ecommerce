@@ -9,3 +9,4 @@ packages/api-client/src/schema.gen.ts
 docs
 CLAUDE.md
 .claude
+packages/api-client/openapi.json

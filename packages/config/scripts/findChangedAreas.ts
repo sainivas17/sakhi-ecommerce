@@ -14,6 +14,9 @@ const FRONTEND_PATHS = [
 /** Documentation and Claude Code settings: neither build reads them. */
 const NEUTRAL_PATHS = [/^docs\//, /^\.claude\//, /^[^/]+\.md$/];
 
+/** Written by the backend and read by the frontend, so each side checks its half. */
+const SHARED_PATHS = [/^packages\/api-client\/openapi\.json$/];
+
 const matchesAny = (file: string, patterns: readonly RegExp[]): boolean =>
   patterns.some((pattern) => pattern.test(file));
 
@@ -24,7 +27,9 @@ const matchesAny = (file: string, patterns: readonly RegExp[]): boolean =>
 export function findChangedAreas(files: readonly string[]): ChangedAreas {
   const relevant = files.filter((file) => !matchesAny(file, NEUTRAL_PATHS));
   return {
-    backend: relevant.some((file) => !matchesAny(file, FRONTEND_PATHS)),
+    backend: relevant.some(
+      (file) => !matchesAny(file, FRONTEND_PATHS) || matchesAny(file, SHARED_PATHS),
+    ),
     frontend: relevant.some((file) => !matchesAny(file, BACKEND_PATHS)),
   };
 }

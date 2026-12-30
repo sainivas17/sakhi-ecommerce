@@ -100,6 +100,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node-pnpm
+      # The backend job checks the other half: that openapi.json matches the code.
+      - name: Check that the API types match openapi.json
+        run: pnpm check:api
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Test with coverage gate

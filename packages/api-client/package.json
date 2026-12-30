@@ -3,11 +3,26 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
   "scripts": {
-    "gen:api": "openapi-typescript http://localhost:8080/v3/api-docs --output src/schema.gen.ts"
+    "gen:api": "pnpm gen:spec && pnpm gen:types",
+    "gen:spec": "cd ../../backend && ./mvnw --quiet clean test -Dtest=OpenApiDocumentTest -Dopenapi.write=true",
+    "gen:types": "openapi-typescript openapi.json --output src/schema.gen.ts",
+    "check:api": "openapi-typescript openapi.json --output src/schema.gen.ts --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
+    "@sakhi/config": "workspace:*",
+    "@vitest/coverage-v8": "5.1.0",
+    "msw": "3.0.13",
     "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
   }
 }

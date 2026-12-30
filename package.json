@@ -19,6 +19,7 @@
     "build": "pnpm -r build",
     "check:bundle": "node packages/config/scripts/checkBundleSize.ts",
     "gen:api": "pnpm --filter @sakhi/api-client gen:api",
+    "check:api": "pnpm --filter @sakhi/api-client check:api",
     "hooks:install": "husky"
   },
   "lint-staged": {

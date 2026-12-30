@@ -1,0 +1,3181 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Saree store API",
+    "version" : "v1"
+  },
+  "paths" : {
+    "/api/v1/admin/auth/login" : {
+      "post" : {
+        "description" : "Returns an access token and sets the refresh token cookie.",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description" : "Signed in"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED: wrong email or password, or inactive admin"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "RATE_LIMITED: wait for the seconds in Retry-After"
+          }
+        },
+        "summary" : "Sign in",
+        "tags" : [ "Admin auth" ]
+      }
+    },
+    "/api/v1/admin/auth/logout" : {
+      "post" : {
+        "description" : "Ends this session and clears its cookie. Safe to call when signed out.",
+        "operationId" : "logout",
+        "responses" : {
+          "204" : {
+            "description" : "Signed out"
+          }
+        },
+        "summary" : "Sign out",
+        "tags" : [ "Admin auth" ]
+      }
+    },
+    "/api/v1/admin/auth/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminUserResponse"
+                }
+              }
+            },
+            "description" : "The signed-in admin"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "The signed-in admin",
+        "tags" : [ "Admin auth" ]
+      }
+    },
+    "/api/v1/admin/auth/refresh" : {
+      "post" : {
+        "description" : "Uses the refresh token cookie and replaces it. Only the admin app's origin may call it.",
+        "operationId" : "refresh",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RefreshResponse"
+                }
+              }
+            },
+            "description" : "Refreshed"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED: the session has ended"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN: wrong or missing Origin"
+          }
+        },
+        "summary" : "Get a new access token",
+        "tags" : [ "Admin auth" ]
+      }
+    },
+    "/api/v1/admin/products" : {
+      "get" : {
+        "description" : "Newest first, whatever their visibility.",
+        "operationId" : "listProducts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "visibility",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
+          }
+        }, {
+          "description" : "Over the colours that are turned on",
+          "in" : "query",
+          "name" : "availability",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          }
+        }, {
+          "description" : "Id of a term of type CATEGORY",
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Part of the name or code, in any case",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 35791393,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 24,
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseProductResponse"
+                }
+              }
+            },
+            "description" : "One page of sarees"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "List sarees",
+        "tags" : [ "Admin products" ]
+      },
+      "post" : {
+        "description" : "It is a draft with a generated code and slug, and no colours yet.",
+        "operationId" : "createProduct",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Added"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Add a saree",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}" : {
+      "get" : {
+        "operationId" : "getProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "The saree"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Get one saree with its colours",
+        "tags" : [ "Admin products" ]
+      },
+      "put" : {
+        "description" : "Replaces every field. The slug and colour codes follow until the first publish.",
+        "operationId" : "updateProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateProductRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Changed"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: changed by someone else, code in use, or code fixed after publishing. PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Change a saree",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/archive" : {
+      "post" : {
+        "description" : "Hides it from shoppers and keeps its history.",
+        "operationId" : "archiveProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "The saree now"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Archive a saree",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/pricing" : {
+      "put" : {
+        "operationId" : "changeProductPricing",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PricingRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "Changed"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Give every colour of a saree the same price",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/publish" : {
+      "post" : {
+        "description" : "From draft or archived.",
+        "operationId" : "publishProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "The saree now"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "PRODUCT_NOT_PUBLISHABLE: errors lists everything that is missing"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Show a saree to shoppers",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/unpublish" : {
+      "post" : {
+        "description" : "From published or archived.",
+        "operationId" : "unpublishProduct",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductResponse"
+                }
+              }
+            },
+            "description" : "The saree now"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Make a saree a draft again",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/variants" : {
+      "post" : {
+        "description" : "It is listed last. On a published saree it is turned off until it has a photo.",
+        "operationId" : "addVariant",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateVariantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VariantResponse"
+                }
+              }
+            },
+            "description" : "Added"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: same colours in the same order, or code in use"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Add a colour to a saree",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/products/{id}/variants/order" : {
+      "put" : {
+        "operationId" : "reorderVariants",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderVariantsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Reordered"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Put the colours of a saree in a new order",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/terms" : {
+      "get" : {
+        "description" : "Sorted by type, then in the owner's order.",
+        "operationId" : "listTerms",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "type",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CATEGORY", "FABRIC", "COLOUR", "OCCASION", "SALE_LABEL", "CARE" ]
+          }
+        }, {
+          "description" : "Only terms that are on (true) or off (false)",
+          "in" : "query",
+          "name" : "active",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Part of the name, in any case",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 35791393,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 24,
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseTermResponse"
+                }
+              }
+            },
+            "description" : "One page of terms"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "List terms",
+        "tags" : [ "Admin taxonomy" ]
+      },
+      "post" : {
+        "description" : "The new term is active and last in its list.",
+        "operationId" : "createTerm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTermRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TermResponse"
+                }
+              }
+            },
+            "description" : "Added"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: the term exists; detail says so if it is turned off"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Add a term",
+        "tags" : [ "Admin taxonomy" ]
+      }
+    },
+    "/api/v1/admin/terms/order" : {
+      "put" : {
+        "description" : "Owner only.",
+        "operationId" : "reorderTerms",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReorderTermsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Reordered"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED: not every term of the type exactly once"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Put the terms of one type in a new order",
+        "tags" : [ "Admin taxonomy" ]
+      }
+    },
+    "/api/v1/admin/terms/{id}" : {
+      "delete" : {
+        "description" : "Owner only.",
+        "operationId" : "deleteTerm",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: in use; turn it off instead"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Delete a term that no saree uses",
+        "tags" : [ "Admin taxonomy" ]
+      },
+      "put" : {
+        "description" : "Owner only. The type and slug never change.",
+        "operationId" : "updateTerm",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTermRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TermResponse"
+                }
+              }
+            },
+            "description" : "Changed"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Rename a term, turn it on or off, or change its colour value",
+        "tags" : [ "Admin taxonomy" ]
+      }
+    },
+    "/api/v1/admin/variants/{variantId}" : {
+      "delete" : {
+        "operationId" : "deleteVariant",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Deleted"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: pieces are held. PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Delete a colour of a saree",
+        "tags" : [ "Admin products" ]
+      },
+      "put" : {
+        "description" : "Never changes stock.",
+        "operationId" : "updateVariant",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateVariantRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VariantResponse"
+                }
+              }
+            },
+            "description" : "Changed"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: changed by someone else, colours or code in use, colours fixed after publishing, or pieces held. PRODUCT_NOT_PUBLISHABLE: a published saree would become incomplete"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Change a colour of a saree",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/admin/variants/{variantId}/adjust-stock" : {
+      "post" : {
+        "description" : "Send the count the admin saw. If it is no longer right, nothing changes.",
+        "operationId" : "adjustStock",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variantId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdjustStockRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VariantResponse"
+                }
+              }
+            },
+            "description" : "The colour with its new count"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "UNAUTHENTICATED"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "FORBIDDEN"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "CONFLICT: the count changed, and stockOnHand is the current one. INSUFFICIENT_STOCK: fewer pieces would be left than are held"
+          }
+        },
+        "security" : [ {
+          "accessToken" : [ ]
+        } ],
+        "summary" : "Add or remove pieces of a colour",
+        "tags" : [ "Admin products" ]
+      }
+    },
+    "/api/v1/products" : {
+      "get" : {
+        "description" : "Different filters must all match. Colour, price and on-sale must match on the same colour version. Sold-out sarees come last in every order.",
+        "operationId" : "browseProducts",
+        "parameters" : [ {
+          "description" : "Slugs; any of them",
+          "in" : "query",
+          "name" : "category",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[^\\x00]*"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        }, {
+          "description" : "Slugs; any of them",
+          "in" : "query",
+          "name" : "fabric",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[^\\x00]*"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        }, {
+          "description" : "Slugs; any of them",
+          "in" : "query",
+          "name" : "colour",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[^\\x00]*"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        }, {
+          "description" : "Slugs; any of them",
+          "in" : "query",
+          "name" : "occasion",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "pattern" : "[^\\x00]*"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        }, {
+          "description" : "In paise, inclusive",
+          "in" : "query",
+          "name" : "minPrice",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        }, {
+          "description" : "In paise, inclusive",
+          "in" : "query",
+          "name" : "maxPrice",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          }
+        }, {
+          "description" : "true: only with a running sale",
+          "in" : "query",
+          "name" : "onSale",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "true: only featured sarees",
+          "in" : "query",
+          "name" : "featured",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "description" : "Words that must all appear in the name, a code, or the category, fabric, colours or occasions. A variant code in full works even when that colour is sold out",
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[^\\x00]*"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "newest",
+            "enum" : [ "newest", "priceAsc", "priceDesc" ],
+            "pattern" : "newest|priceAsc|priceDesc"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 35791393,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 24,
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseStorefrontSummary"
+                }
+              }
+            },
+            "description" : "One page of sarees"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          }
+        },
+        "summary" : "List sarees for shoppers",
+        "tags" : [ "Products" ]
+      }
+    },
+    "/api/v1/products/lookup" : {
+      "post" : {
+        "description" : "One item per variant, in the order asked for and with that variant as displayVariant. Those that are not published or are turned off are skipped.",
+        "operationId" : "lookupProducts",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StorefrontItems"
+                }
+              }
+            },
+            "description" : "The sarees found"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          }
+        },
+        "summary" : "The sarees of a wishlist",
+        "tags" : [ "Products" ]
+      }
+    },
+    "/api/v1/products/sitemap" : {
+      "get" : {
+        "operationId" : "listSitemapProducts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "maximum" : 35791393,
+            "minimum" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 24,
+            "maximum" : 60,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseSitemapItem"
+                }
+              }
+            },
+            "description" : "One page of slugs"
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "VALIDATION_FAILED"
+          }
+        },
+        "summary" : "The pages of all published sarees, for the sitemap",
+        "tags" : [ "Products" ]
+      }
+    },
+    "/api/v1/products/{slug}" : {
+      "get" : {
+        "description" : "Also when it sold out long ago and is no longer listed.",
+        "operationId" : "getProductBySlug",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StorefrontDetail"
+                }
+              }
+            },
+            "description" : "The saree"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: also for a saree that is not published"
+          }
+        },
+        "summary" : "Get one published saree",
+        "tags" : [ "Products" ]
+      }
+    },
+    "/api/v1/products/{slug}/similar" : {
+      "get" : {
+        "description" : "Available ones first, then those nearest in price.",
+        "operationId" : "listSimilarProducts",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StorefrontItems"
+                }
+              }
+            },
+            "description" : "The similar sarees"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "NOT_FOUND: also for a saree that is not published"
+          }
+        },
+        "summary" : "Up to 8 sarees of the same category",
+        "tags" : [ "Products" ]
+      }
+    },
+    "/api/v1/store" : {
+      "get" : {
+        "operationId" : "getStore",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StoreResponse"
+                }
+              }
+            },
+            "description" : "The shop"
+          }
+        },
+        "summary" : "The shop's name and contact details",
+        "tags" : [ "Store" ]
+      }
+    },
+    "/api/v1/taxonomy" : {
+      "get" : {
+        "operationId" : "getTaxonomy",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TaxonomyResponse"
+                }
+              }
+            },
+            "description" : "The active filter values"
+          }
+        },
+        "summary" : "The active filter values, grouped by type",
+        "tags" : [ "Taxonomy" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AdjustStockRequest" : {
+        "type" : "object",
+        "properties" : {
+          "delta" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pieces to add, or to remove when negative. Not zero",
+            "maximum" : 100000,
+            "minimum" : -100000
+          },
+          "expectedStockOnHand" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The stockOnHand shown to the admin. A different count is a conflict",
+            "minimum" : 0
+          },
+          "note" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NEW_STOCK", "COUNT_CORRECTION", "DAMAGED", "RETURNED" ]
+          }
+        },
+        "required" : [ "delta", "expectedStockOnHand", "reason" ]
+      },
+      "AdminUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string",
+            "enum" : [ "OWNER", "STAFF" ]
+          }
+        },
+        "required" : [ "email", "id", "name", "role" ]
+      },
+      "CreateProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "careId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type CARE"
+          },
+          "categoryId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type CATEGORY. Needed to publish"
+          },
+          "description" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "fabricId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type FABRIC"
+          },
+          "hasBlousePiece" : {
+            "type" : "boolean"
+          },
+          "internalNotes" : {
+            "type" : [ "string", "null" ],
+            "description" : "Never shown to shoppers",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "isFeatured" : {
+            "type" : "boolean"
+          },
+          "lengthMeters" : {
+            "type" : [ "number", "null" ],
+            "exclusiveMinimum" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "occasionIds" : {
+            "type" : "array",
+            "description" : "Terms of type OCCASION",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "hasBlousePiece", "isFeatured", "name", "occasionIds" ]
+      },
+      "CreateTermRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colourHex" : {
+            "type" : [ "string", "null" ],
+            "description" : "Required for COLOUR, not allowed for other types",
+            "pattern" : "#[0-9A-Fa-f]{6}"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CATEGORY", "FABRIC", "COLOUR", "OCCASION", "SALE_LABEL", "CARE" ]
+          }
+        },
+        "required" : [ "name", "type" ]
+      },
+      "CreateVariantRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colourIds" : {
+            "type" : "array",
+            "description" : "1 to 5 different terms of type COLOUR, main colour first",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 5,
+            "minItems" : 1
+          },
+          "initialQuantity" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pieces on hand",
+            "maximum" : 100000,
+            "minimum" : 0
+          },
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "In paise",
+            "exclusiveMinimum" : 0
+          },
+          "saleEndsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale does not end"
+          },
+          "saleLabelId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type SALE_LABEL"
+          },
+          "salePricePaise" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "In paise, lower than the MRP. Without it there is no sale",
+            "exclusiveMinimum" : 0
+          },
+          "saleStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale has already started"
+          }
+        },
+        "required" : [ "colourIds", "initialQuantity", "mrpPaise" ]
+      },
+      "DetailVariant" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "colourKey" : {
+            "type" : "string"
+          },
+          "colours" : {
+            "type" : "array",
+            "description" : "Main colour first",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontColour"
+            }
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Whole percent off the MRP, 0 without a running sale"
+          },
+          "effectivePricePaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "images" : {
+            "type" : "array",
+            "description" : "The primary one first",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontImage"
+            }
+          },
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saleLabel" : {
+            "type" : [ "string", "null" ],
+            "description" : "Only while the sale runs"
+          }
+        },
+        "required" : [ "availability", "code", "colourKey", "colours", "discountPercent", "effectivePricePaise", "id", "images", "mrpPaise", "saleLabel" ]
+      },
+      "DisplayVariant" : {
+        "type" : "object",
+        "properties" : {
+          "colourKey" : {
+            "type" : "string"
+          },
+          "colours" : {
+            "type" : "array",
+            "description" : "Main colour first",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontColour"
+            }
+          },
+          "discountPercent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Whole percent off the MRP, 0 without a running sale"
+          },
+          "effectivePricePaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "primaryImage" : {
+            "$ref" : "#/components/schemas/StorefrontImage"
+          },
+          "saleLabel" : {
+            "type" : [ "string", "null" ],
+            "description" : "Only while the sale runs"
+          }
+        },
+        "required" : [ "colourKey", "colours", "discountPercent", "effectivePricePaise", "id", "mrpPaise", "primaryImage", "saleLabel" ]
+      },
+      "FieldViolation" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "message" ]
+      },
+      "FilterColour" : {
+        "type" : "object",
+        "properties" : {
+          "hex" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "hex", "name", "slug" ]
+      },
+      "FilterTerm" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "password" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email", "password" ]
+      },
+      "LoginResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Seconds until it expires"
+          },
+          "user" : {
+            "$ref" : "#/components/schemas/AdminUserResponse"
+          }
+        },
+        "required" : [ "accessToken", "expiresIn", "user" ]
+      },
+      "LookupRequest" : {
+        "type" : "object",
+        "properties" : {
+          "variantIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "variantIds" ]
+      },
+      "PageResponseProductResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalItems", "totalPages" ]
+      },
+      "PageResponseSitemapItem" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SitemapItem"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalItems", "totalPages" ]
+      },
+      "PageResponseStorefrontSummary" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontSummary"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalItems", "totalPages" ]
+      },
+      "PageResponseTermResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TermResponse"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItems" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalItems", "totalPages" ]
+      },
+      "PricingRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "In paise",
+            "exclusiveMinimum" : 0
+          },
+          "saleEndsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale does not end"
+          },
+          "saleLabelId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type SALE_LABEL"
+          },
+          "salePricePaise" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "In paise, lower than the MRP. Without it there is no sale",
+            "exclusiveMinimum" : 0
+          },
+          "saleStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale has already started"
+          }
+        },
+        "required" : [ "mrpPaise" ]
+      },
+      "ProblemDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "VALIDATION_FAILED", "UNAUTHENTICATED", "FORBIDDEN", "NOT_FOUND", "CONFLICT", "INSUFFICIENT_STOCK", "PRODUCT_NOT_PUBLISHABLE", "RATE_LIMITED", "REQUEST_NOT_SUPPORTED", "INTERNAL_ERROR" ]
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FieldViolation"
+            }
+          },
+          "instance" : {
+            "type" : "string",
+            "format" : "uri"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockOnHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "format" : "uri"
+          }
+        },
+        "required" : [ "code", "detail", "status" ]
+      },
+      "ProductResponse" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "description" : "Over the colours that are turned on",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "careId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "categoryId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "fabricId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "hasBlousePiece" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "internalNotes" : {
+            "type" : [ "string", "null" ]
+          },
+          "isFeatured" : {
+            "type" : "boolean"
+          },
+          "lengthMeters" : {
+            "type" : [ "number", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "occasionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "uniqueItems" : true
+          },
+          "publishedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "soldOutAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Null while there is stock"
+          },
+          "variants" : {
+            "type" : "array",
+            "description" : "In display order",
+            "items" : {
+              "$ref" : "#/components/schemas/VariantResponse"
+            }
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visibility" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
+          }
+        },
+        "required" : [ "availability", "careId", "categoryId", "code", "description", "fabricId", "hasBlousePiece", "id", "internalNotes", "isFeatured", "lengthMeters", "name", "occasionIds", "publishedAt", "slug", "soldOutAt", "variants", "version", "visibility" ]
+      },
+      "RefreshResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Seconds until it expires"
+          }
+        },
+        "required" : [ "accessToken", "expiresIn" ]
+      },
+      "ReorderTermsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "termIds" : {
+            "type" : "array",
+            "description" : "Every term of the type once, in the new order",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "minItems" : 1
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CATEGORY", "FABRIC", "COLOUR", "OCCASION", "SALE_LABEL", "CARE" ]
+          }
+        },
+        "required" : [ "termIds", "type" ]
+      },
+      "ReorderVariantsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "variantIds" : {
+            "type" : "array",
+            "description" : "Every colour of the saree once, in the new order",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        },
+        "required" : [ "variantIds" ]
+      },
+      "SitemapItem" : {
+        "type" : "object",
+        "properties" : {
+          "slug" : {
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "slug", "updatedAt" ]
+      },
+      "StoreResponse" : {
+        "type" : "object",
+        "properties" : {
+          "address" : {
+            "type" : [ "string", "null" ]
+          },
+          "contactPhone" : {
+            "type" : [ "string", "null" ]
+          },
+          "storeName" : {
+            "type" : "string"
+          },
+          "whatsappNumber" : {
+            "type" : [ "string", "null" ],
+            "description" : "E.164"
+          }
+        },
+        "required" : [ "address", "contactPhone", "storeName", "whatsappNumber" ]
+      },
+      "StorefrontColour" : {
+        "type" : "object",
+        "properties" : {
+          "hex" : {
+            "type" : "string",
+            "description" : "#RRGGBB"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "hex", "name", "slug" ]
+      },
+      "StorefrontDetail" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "careInstructions" : {
+            "type" : [ "string", "null" ]
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/StorefrontTerm"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "displayVariant" : {
+            "$ref" : "#/components/schemas/DisplayVariant"
+          },
+          "fabric" : {
+            "$ref" : "#/components/schemas/StorefrontTerm",
+            "description" : "Left out when unknown"
+          },
+          "hasBlousePiece" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lengthMeters" : {
+            "type" : [ "number", "null" ]
+          },
+          "maxPricePaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "minPricePaise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Lowest current price of the colours that are not sold out"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "occasions" : {
+            "type" : "array",
+            "description" : "In the owner's order",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontTerm"
+            }
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "variants" : {
+            "type" : "array",
+            "description" : "In display order",
+            "items" : {
+              "$ref" : "#/components/schemas/DetailVariant"
+            }
+          }
+        },
+        "required" : [ "availability", "careInstructions", "category", "code", "description", "displayVariant", "hasBlousePiece", "id", "lengthMeters", "maxPricePaise", "minPricePaise", "name", "occasions", "publishedAt", "slug", "variants" ]
+      },
+      "StorefrontImage" : {
+        "type" : "object",
+        "properties" : {
+          "alt" : {
+            "type" : "string"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "url" : {
+            "type" : "string"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "alt", "height", "url", "width" ]
+      },
+      "StorefrontItems" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontSummary"
+            }
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "StorefrontSummary" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "category" : {
+            "$ref" : "#/components/schemas/StorefrontTerm"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "displayVariant" : {
+            "$ref" : "#/components/schemas/DisplayVariant"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "maxPricePaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "minPricePaise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Lowest current price of the colours that are not sold out"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "variants" : {
+            "type" : "array",
+            "description" : "In display order",
+            "items" : {
+              "$ref" : "#/components/schemas/SummaryVariant"
+            }
+          }
+        },
+        "required" : [ "availability", "category", "code", "displayVariant", "id", "maxPricePaise", "minPricePaise", "name", "slug", "variants" ]
+      },
+      "StorefrontTerm" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug" ]
+      },
+      "SummaryVariant" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "colourKey" : {
+            "type" : "string"
+          },
+          "colours" : {
+            "type" : "array",
+            "description" : "Main colour first",
+            "items" : {
+              "$ref" : "#/components/schemas/StorefrontColour"
+            }
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "availability", "colourKey", "colours", "id" ]
+      },
+      "TaxonomyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FilterTerm"
+            }
+          },
+          "colours" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FilterColour"
+            }
+          },
+          "fabrics" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FilterTerm"
+            }
+          },
+          "occasions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FilterTerm"
+            }
+          }
+        },
+        "required" : [ "categories", "colours", "fabrics", "occasions" ]
+      },
+      "TermResponse" : {
+        "type" : "object",
+        "properties" : {
+          "colourHex" : {
+            "type" : [ "string", "null" ],
+            "description" : "Only colours have one"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "CATEGORY", "FABRIC", "COLOUR", "OCCASION", "SALE_LABEL", "CARE" ]
+          }
+        },
+        "required" : [ "colourHex", "id", "isActive", "name", "slug", "sortOrder", "type" ]
+      },
+      "UpdateProductRequest" : {
+        "type" : "object",
+        "properties" : {
+          "careId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type CARE"
+          },
+          "categoryId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type CATEGORY. Needed to publish"
+          },
+          "code" : {
+            "type" : "string",
+            "description" : "Fixed once the saree was published",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "[A-Z0-9]+(-[A-Z0-9]+)*"
+          },
+          "description" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "fabricId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type FABRIC"
+          },
+          "hasBlousePiece" : {
+            "type" : "boolean"
+          },
+          "internalNotes" : {
+            "type" : [ "string", "null" ],
+            "description" : "Never shown to shoppers",
+            "maxLength" : 5000,
+            "minLength" : 0
+          },
+          "isFeatured" : {
+            "type" : "boolean"
+          },
+          "lengthMeters" : {
+            "type" : [ "number", "null" ],
+            "exclusiveMinimum" : 0
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "occasionIds" : {
+            "type" : "array",
+            "description" : "Terms of type OCCASION",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 50,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The version the edit started from",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "code", "hasBlousePiece", "isFeatured", "name", "occasionIds", "version" ]
+      },
+      "UpdateTermRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colourHex" : {
+            "type" : [ "string", "null" ],
+            "description" : "Required for COLOUR, not allowed for other types",
+            "pattern" : "#[0-9A-Fa-f]{6}"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "isActive", "name" ]
+      },
+      "UpdateVariantRequest" : {
+        "type" : "object",
+        "properties" : {
+          "colourIds" : {
+            "type" : [ "array", "null" ],
+            "description" : "Leave out to keep the colours. Fixed once the saree was published",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 5,
+            "minItems" : 1
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "In paise",
+            "exclusiveMinimum" : 0
+          },
+          "saleEndsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale does not end"
+          },
+          "saleLabelId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "A term of type SALE_LABEL"
+          },
+          "salePricePaise" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "In paise, lower than the MRP. Without it there is no sale",
+            "exclusiveMinimum" : 0
+          },
+          "saleStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Without it the sale has already started"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The version the edit started from",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "isActive", "mrpPaise", "version" ]
+      },
+      "VariantResponse" : {
+        "type" : "object",
+        "properties" : {
+          "availability" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "colourIds" : {
+            "type" : "array",
+            "description" : "Main colour first",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          },
+          "colourKey" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "isActive" : {
+            "type" : "boolean"
+          },
+          "mrpPaise" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saleEndsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "saleLabelId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "salePricePaise" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "saleStartsAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockFree" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "On hand and not held"
+          },
+          "stockOnHand" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stockReserved" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "availability", "code", "colourIds", "colourKey", "id", "isActive", "mrpPaise", "saleEndsAt", "saleLabelId", "salePricePaise", "saleStartsAt", "sortOrder", "stockFree", "stockOnHand", "stockReserved", "version" ]
+      }
+    },
+    "securitySchemes" : {
+      "accessToken" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

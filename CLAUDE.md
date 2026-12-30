@@ -37,7 +37,8 @@ pnpm dev:admin
 pnpm lint && pnpm typecheck && pnpm test
 pnpm build                      # build both apps
 pnpm format                     # Prettier write
-pnpm gen:api                    # regenerate packages/api-client from OpenAPI
+pnpm gen:api                    # after an API change: update openapi.json and the types in packages/api-client (needs Java and Docker)
+pnpm check:api                  # check that the types match openapi.json (./mvnw verify checks openapi.json itself)
 pnpm i18n:translate             # from slice 4.6: draft other languages from the English messages
 pnpm i18n:check                 # from slice 4.6: missing keys and broken placeholders
 ```

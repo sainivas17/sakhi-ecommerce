@@ -62,5 +62,7 @@ logging:
 springdoc:
   api-docs:
     enabled: true
+  # Sorted, so that the committed copy only changes when the API does.
+  writer-with-order-by-keys: true
   swagger-ui:
     enabled: true
