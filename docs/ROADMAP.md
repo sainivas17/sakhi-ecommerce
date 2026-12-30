@@ -87,12 +87,14 @@ Habits that save usage:
 
 ## Phase 6: Reservations
 
-- [ ] **6.1 Reservation backend.** SPEC §5.3, §6 (reservation, sale), §7.2, §7.3 (Reservations), §11. Migration, state machine service using `InventoryService` with product and variant row locking (SPEC §5.3), public and admin endpoints, anti-abuse rules, phone normalisation, audit log. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has reservations or sales (SPEC §5.1).
-  *Done when:* every row of the §5.3 table has a test, invalid transitions return 409, and the concurrency test passes.
+- [ ] **6.1 Reservation backend.** SPEC §5.3, §6 (reservation, sale), §7.2, §7.3 (Reservations), §11. Migration, state machine service using `InventoryService` with product and variant row locking (SPEC §5.3), public and admin endpoints, anti-abuse rules, phone normalisation, audit log. Quoted price: `quoted_price_paise` in the migration, `expectedPricePaise` in the reserve request, and 409 `PRICE_CHANGED` with `currentPricePaise`, which also goes into the documented error body and `ApiError`. `DELETE /variants/{id}` (slice 1.4) must from now on be refused when the variant has reservations or sales (SPEC §5.1).
+  *Done when:* every row of the §5.3 table has a test, invalid transitions return 409, and the concurrency test passes. Tests also prove that the effective price is stored for shopper and manual reservations, including during a sale, and stays the same when the price changes later; a higher or lower expected price returns 409 `PRICE_CHANGED` with the current price and creates nothing; a repeat request returns the existing reservation even after a price change; and completing uses the quoted price unless another one is given.
 - [ ] **6.2 Expiry and cascades.** SPEC §5.3, §5.4. Scheduled expiry job, cancel pending when a colour sells out, `mark-sold`, sales list, and void-sale endpoints.
   *Done when:* tests use a controllable clock to prove expiry and idempotency.
-- [ ] **6.3 Storefront reservation flow.** SPEC §8.2. Reserve form, success screen with reference and WhatsApp button, `/reservations` page, shopper cancel, error handling for unavailable products.
-- [ ] **6.4 Admin reservations.** SPEC §9. Inbox with tabs, waitlist count, confirm, cancel, complete, extend, notes, manual reservation, new-request badge.
+- [ ] **6.3 Storefront reservation flow.** SPEC §8.2. Reserve form, success screen with reference and WhatsApp button, `/reservations` page, shopper cancel, error handling for unavailable products. The quoted price on the success screen and `/reservations`, and a step to confirm the new price on `PRICE_CHANGED`.
+  *Done when:* tests prove the form sends the price that was shown, `PRICE_CHANGED` shows both prices and keeps what was typed, nothing is sent again until the shopper confirms, the second request carries the new price, and `/reservations` shows the quoted price.
+- [ ] **6.4 Admin reservations.** SPEC §9. Inbox with tabs, waitlist count, confirm, cancel, complete, extend, notes, manual reservation, new-request badge. The quoted price in the inbox, and filled in when completing.
+  *Done when:* tests prove the inbox shows the quoted price rather than the current one, and that completing starts with it and sends another price when the admin changes it.
 - [ ] **6.5 (review) Reservation review.** Ask Claude to try to break the reservation rules: races, double submits, expired holds, abuse. Fix what it finds.
 
 ## Phase 7: In-store and analytics

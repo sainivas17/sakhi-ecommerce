@@ -139,6 +139,9 @@ More rules:
 - Stock changes do not raise the variant's `version`, and updating `sold_out_at` does not raise the product's, so a sale never makes someone's open edit fail.
 - Confirming needs at least `q` free pieces, otherwise 409 `INSUFFICIENT_STOCK`.
 - A shopper can request only when the product is `PUBLISHED` and the variant is active and `AVAILABLE`. When the variant is `RESERVED`, the storefront shows "Reserved" for that colour and offers the WhatsApp button only.
+- **Quoted price:** when a reservation is created, by a shopper or an admin, the backend stores the variant's effective price (§5.2) per piece in `quoted_price_paise`. It never changes afterwards, whatever happens to the price or the sale.
+- A shopper's request also carries the price they saw. If it differs from the current effective price, higher or lower, nothing is created and the answer is 409 `PRICE_CHANGED` with the current price, so the shopper can confirm it and send the request again. A repeat request for a reservation that already exists returns that one, with its own quoted price, without comparing prices.
+- Completing a reservation uses the quoted price as the sale's `unit_price_paise`, unless the admin enters another one.
 - More `PENDING` requests than free pieces can exist for a variant (a waitlist). The admin chooses which to confirm.
 - Admin can extend a `CONFIRMED` hold (new `hold_expires_at`).
 - When a variant's `stock_on_hand` reaches 0 by any path, all its `PENDING` reservations become `CANCELLED` with reason `VARIANT_SOLD_OUT`, in the same transaction.
@@ -214,6 +217,7 @@ In both, `locale` is `hi`, `te`, `kn` or `ml` (check constraint). English stays 
 - `reference` (unique, 6 characters, human-friendly, no ambiguous letters)
 - `public_token uuid` (unique, unguessable, so random and never version 7; lets the shopper view or cancel without login)
 - `variant_id` FK, `quantity int not null default 1` (check `> 0`), `customer_name`, `customer_phone` (E.164), `customer_note`
+- `quoted_price_paise bigint not null` (check `> 0`): price per piece when the reservation was created (§5.3)
 - `status`, `source` (`ONLINE`, `WHATSAPP`, `PHONE`, `WALK_IN`)
 - `hold_expires_at`, `pending_expires_at`
 - `confirmed_at`, `completed_at`, `cancelled_at`, `cancel_reason`, `cancelled_by` (`ADMIN`, `CUSTOMER`, `SYSTEM`)
@@ -243,7 +247,7 @@ Base path `/api/v1`. JSON, camelCase. Timestamps ISO 8601 UTC.
 ### 7.1 Conventions
 
 - **Errors:** RFC 9457 Problem Details plus `code` (stable, upper snake case) and, for validation, `errors: [{field, message}]`.
-  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `CONFLICT`.
+  Codes include: `VALIDATION_FAILED`, `NOT_FOUND`, `UNAUTHENTICATED`, `FORBIDDEN`, `RATE_LIMITED`, `PRODUCT_NOT_AVAILABLE`, `INSUFFICIENT_STOCK`, `PRICE_CHANGED`, `PRODUCT_NOT_PUBLISHABLE`, `INVALID_TRANSITION`, `RESERVATION_LIMIT_REACHED`, `TRANSLATION_UNAVAILABLE`, `CONFLICT`.
 - **Pagination:** `?page=0&size=24` (max size 60). A `page` over 35,791,393, where row positions no longer fit in an integer, is 400 `VALIDATION_FAILED`. Response `{items, page, size, totalItems, totalPages}`.
 - **Public DTOs never contain:** piece counts, phone numbers, internal notes, reservation details, analytics counts, draft or archived products.
 
@@ -260,8 +264,8 @@ Every endpoint that returns product or term text takes `?lang=` (`en` by default
 | GET | `/products/{slug}/similar` | `{items}`: up to 8 product summaries, same category, available first, then nearest price. Follows the sold-out visibility rule of listings |
 | POST | `/products/lookup` | Body `{variantIds: []}`, max 50. Hydrates the wishlist. Returns `{items}`: one product summary per variant, in the order asked, with that variant as `displayVariant`. Skips unpublished or inactive ones |
 | GET | `/products/sitemap` | Slugs and `updatedAt` (latest change to the product or an active variant) for the sitemap. All published products, also long sold-out ones. Paginated |
-| POST | `/reservations` | Body `{variantId, name, phone, note?}`. Returns `{reference, publicToken, status, pendingExpiresAt, product, variant}` |
-| GET | `/reservations/{publicToken}` | Status view. No phone echoed back |
+| POST | `/reservations` | Body `{variantId, expectedPricePaise, name, phone, note?}`, where `expectedPricePaise` is the price the shopper saw. Returns `{reference, publicToken, status, quotedPricePaise, pendingExpiresAt, product, variant}`. 409 `PRICE_CHANGED` with the current price in `currentPricePaise` when it is not the expected one (§5.3) |
+| GET | `/reservations/{publicToken}` | Status view, with `quotedPricePaise`. No phone echoed back |
 | POST | `/reservations/{publicToken}/cancel` | Shopper cancels a `PENDING` or `CONFIRMED` reservation |
 | POST | `/events` | Body `{visitorId, events: [{type, productId?, variantId?, occurredAt, path?, referrer?, utmSource?}]}`, max 20. Returns 202 |
 
@@ -343,10 +347,10 @@ Sessions (all times are typed configuration):
 **Translation (slice 4.5):** `POST /translations/draft` `{texts: [{key, text}], locales: []}` → `{drafts: [{key, locale, text}]}`. Returns machine drafts and saves nothing. 503 `TRANSLATION_UNAVAILABLE` when the provider is down or too slow, 429 `RATE_LIMITED` over the limit.
 
 **Reservations**
-- `GET /reservations` (filters: `status`, `productId`, `variantId`, `phone`, `source`, date range; paginated; includes free pieces and waitlist count for the variant)
+- `GET /reservations` (filters: `status`, `productId`, `variantId`, `phone`, `source`, date range; paginated; includes `quotedPricePaise`, and free pieces and waitlist count for the variant)
 - `GET /reservations/{id}`
-- `POST /reservations` `{variantId, quantity, name, phone, source, holdHours?, note?}` (manual; creates `CONFIRMED`)
-- `POST /reservations/{id}/confirm` `{holdHours?}`, `/cancel` `{reason}`, `/complete` `{unitPricePaise?}`, `/extend` `{holdExpiresAt}`
+- `POST /reservations` `{variantId, quantity, name, phone, source, holdHours?, note?}` (manual; creates `CONFIRMED`; the backend sets the quoted price)
+- `POST /reservations/{id}/confirm` `{holdHours?}`, `/cancel` `{reason}`, `/complete` `{unitPricePaise?}`, `/extend` `{holdExpiresAt}`. Without `unitPricePaise`, completing uses the quoted price
 - `PATCH /reservations/{id}` `{adminNotes}`
 - `GET /reservations/summary` → counts by status, used for the "new requests" badge
 
@@ -354,7 +358,7 @@ Sessions (all times are typed configuration):
 - `GET /analytics/overview` → totals and a daily series for views, unique visitors, wishlist adds, WhatsApp clicks, shares, reservation requests
 - `GET /analytics/products` → per-product table of the same metrics, each row expandable by colour; sortable; paginated
 - `GET /analytics/inventory` → pieces on hand, held, and free, by category and colour; total MRP value of free stock; variants with 1 piece left
-- `GET /analytics/sales` → pieces sold, total sold value, and average price per piece, split by channel (online reservation, WhatsApp, walk-in), with a daily series. Voided sales are excluded. When `unitPricePaise` is omitted on mark-sold or complete, the backend stores the effective price at that moment, so every sale has a value
+- `GET /analytics/sales` → pieces sold, total sold value, and average price per piece, split by channel (online reservation, WhatsApp, walk-in), with a daily series. Voided sales are excluded. When `unitPricePaise` is omitted, mark-sold stores the effective price at that moment and complete stores the reservation's quoted price, so every sale has a value
 - `GET /analytics/insights` → "wanted but unreserved" (high interest, still available) and "not moving" (published 30+ days, low views)
 
 **Settings:** `GET /settings`, `PUT /settings` (OWNER only).
@@ -372,7 +376,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 | `/sarees` | Listing with filters, sort, pagination (all in URL params) |
 | `/sarees/[slug]` | Detail: gallery, price, details, badges, actions, similar sarees |
 | `/wishlist` | Wishlisted sarees on this device; "Send my wishlist on WhatsApp" |
-| `/reservations` | Reservations made on this device, with live status |
+| `/reservations` | Reservations made on this device, with live status and quoted price |
 | `/about`, `/contact`, `/privacy` | Static pages |
 | `/sitemap.xml`, `/robots.txt` | Generated |
 | `/api/revalidate` | Called by the backend with a shared secret to refresh cached pages |
@@ -388,7 +392,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
   `Hi, I'm interested in this saree: <name>, <colours> (<variant code>), ₹<price>. <url>`
   `<colours>` is the variant's colour names in order. Messages to the shop are always in English, with the English names and link, whatever language the page is in.
 - **Wishlist on WhatsApp:** one message listing each saree's variant code, name, colours, and link.
-- **Reserve form:** name, phone, optional note, consent line linking to `/privacy`. On success: show reference, expiry of the request, and a WhatsApp button prefilled with the reference. Save `publicToken` in `localStorage`. On `PRODUCT_NOT_AVAILABLE`: explain and refresh the page state.
+- **Reserve form:** name, phone, optional note, consent line linking to `/privacy`. On success: show reference, quoted price, expiry of the request, and a WhatsApp button prefilled with the reference. Save `publicToken` in `localStorage`. On `PRODUCT_NOT_AVAILABLE`: explain and refresh the page state. On `PRICE_CHANGED`: show the old and the new price, keep what was typed, and send the request again with the new price only after the shopper confirms it.
 - **Visitor id:** random UUID in `localStorage`, used only for analytics events. No cookies.
 - **Mobile navigation:** a sticky bottom bar on phones with Home, Sarees, Wishlist (with count), and Reservations.
 
@@ -415,7 +419,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 | `/` | Dashboard: new requests, holds expiring today, counts by availability, top sarees this week |
 | `/products` | Table with search by name or code, filters, quick status |
 | `/products/new`, `/products/$id` | Form: details, taxonomy, care, publish controls. Sale label and care are picked from lists, and a new one can be added in a small dialog without leaving the form or losing what was typed. Pricing: "Same price for all colours" switch, on by default. Colours section: add a variant by choosing 1 to 5 colours in order (the first is the main colour; if another variant has the same colours in a different order, the form warns "This saree already has these colours in a different order" and lets staff continue), set its quantity and (when the switch is off) its price and sale, adjust stock with a reason, and manage its images (upload, reorder, primary, alt text). Translations: name and description per language, with a button that fills in drafts (§16.3) |
-| `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, free pieces, and waitlist count. Actions: confirm, cancel, complete, extend. "Call" and "WhatsApp" links for the customer |
+| `/reservations` | Inbox with tabs: Pending, Confirmed, History. Shows colour, quantity, quoted price, free pieces, and waitlist count. Actions: confirm, cancel, complete (with the quoted price filled in, editable), extend. "Call" and "WhatsApp" links for the customer |
 | `/reservations/new` | Manual reservation for WhatsApp, phone, or walk-in customers |
 | `/in-store` | Large-card grid of colours with free pieces right now, showing pieces left; search by code; quick "Mark sold" (quantity defaults to 1) and "Reserve"; undo for a recent sale. Built for a phone or tablet in the shop |
 | `/analytics` | Overview chart, product table, sales by channel, inventory, insights |
