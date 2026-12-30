@@ -1,5 +1,6 @@
 package com.sareestore.taxonomy.api;
 
+import com.sareestore.common.validation.ColourHex;
 import com.sareestore.taxonomy.domain.Term;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;

@@ -3,9 +3,11 @@ package com.sareestore.product;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sareestore.product.domain.ColourPart;
 import com.sareestore.product.domain.Product;
 import com.sareestore.product.domain.ProductDetails;
 import com.sareestore.product.domain.ProductVariant;
+import com.sareestore.product.domain.VariantColour;
 import com.sareestore.product.domain.VariantColours;
 import com.sareestore.product.domain.VariantPricing;
 import com.sareestore.product.domain.Visibility;
@@ -105,7 +107,11 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
   void variant_whenSaved_isReloadedActiveWithItsPriceAndNoStock() {
     Product product = productRepository.save(new Product("SR-1", details("Temple")));
     VariantColours colours =
-        new VariantColours(List.of(colourId("red"), colourId("gold")), "red_gold");
+        new VariantColours(
+            List.of(
+                new VariantColour(colourId("red"), ColourPart.BODY, "#D98880"),
+                new VariantColour(colourId("gold"), null, null)),
+            "red_gold");
     VariantPricing onSale =
         new VariantPricing(
             1_850_000,
@@ -120,7 +126,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
     ProductVariant reloaded = productVariantRepository.findById(saved.id()).orElseThrow();
 
     assertThat(reloaded.product().id()).isEqualTo(product.id());
-    assertThat(reloaded.colourIds()).isEqualTo(colours.termIds());
+    assertThat(reloaded.colours()).isEqualTo(colours.colours());
     assertThat(reloaded.colourKey()).isEqualTo("red_gold");
     assertThat(reloaded.code()).isEqualTo("SR-1-RED-GOLD");
     assertThat(reloaded.pricing()).isEqualTo(onSale);
@@ -137,7 +143,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         productVariantRepository.save(
             new ProductVariant(
                 product,
-                new VariantColours(List.of(colourId("red")), "red"),
+                new VariantColours(List.of(new VariantColour(colourId("red"), null, null)), "red"),
                 VariantPricing.withoutSale(100),
                 1));
     flushAndClear();
@@ -166,6 +172,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         Set.of(termId("OCCASION", suffix + "-one"), termId("OCCASION", suffix + "-two")),
         new BigDecimal("6.20"),
         true,
+        new BigDecimal("0.80"),
         termId("CARE", suffix),
         "Bought in Kanchipuram",
         true);
@@ -180,6 +187,7 @@ class ProductPersistenceTest extends AbstractPersistenceTest {
         product.occasionIds(),
         product.lengthMeters(),
         product.hasBlousePiece(),
+        product.blouseLengthMeters(),
         product.careId(),
         product.internalNotes(),
         product.isFeatured());

@@ -76,14 +76,15 @@ class TermChoices {
   /**
    * The chosen colours, in the order given.
    *
-   * @throws InvalidFieldException if they are not 1 to 5 different colours that can be chosen
+   * @throws InvalidFieldException if they are not 1 to 5 colours that can be chosen, or one is
+   *     repeated other than as one body and one border
    */
-  VariantColours colours(List<UUID> colourIds, Set<UUID> alreadyUsed) {
-    Choice choice = new Choice(termService.references(Set.copyOf(colourIds)), alreadyUsed);
+  VariantColours colours(List<VariantColour> colours, Set<UUID> alreadyUsed) {
+    Set<UUID> termIds =
+        colours.stream().map(VariantColour::termId).collect(Collectors.toUnmodifiableSet());
+    Choice choice = new Choice(termService.references(termIds), alreadyUsed);
     return VariantColours.of(
-        colourIds.stream()
-            .map(termId -> choice.require(VariantColours.FIELD, TermType.COLOUR, termId))
-            .toList());
+        colours, termId -> choice.require(VariantColours.FIELD, TermType.COLOUR, termId).slug());
   }
 
   private record Choice(Map<UUID, TermReference> terms, Set<UUID> alreadyUsed) {

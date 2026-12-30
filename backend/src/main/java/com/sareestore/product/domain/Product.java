@@ -50,6 +50,8 @@ public class Product extends BaseEntity {
 
   private boolean hasBlousePiece;
 
+  private BigDecimal blouseLengthMeters;
+
   private UUID careId;
 
   @Enumerated(EnumType.STRING)
@@ -149,6 +151,7 @@ public class Product extends BaseEntity {
     occasionIds.addAll(details.occasionIds());
     lengthMeters = details.lengthMeters();
     hasBlousePiece = details.hasBlousePiece();
+    blouseLengthMeters = details.blouseLengthMeters();
     careId = details.careId();
     internalNotes = details.internalNotes();
     featured = details.featured();
@@ -188,6 +191,10 @@ public class Product extends BaseEntity {
 
   public boolean hasBlousePiece() {
     return hasBlousePiece;
+  }
+
+  public BigDecimal blouseLengthMeters() {
+    return blouseLengthMeters;
   }
 
   public UUID careId() {

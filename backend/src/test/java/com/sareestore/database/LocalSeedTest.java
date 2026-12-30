@@ -42,8 +42,8 @@ class LocalSeedTest extends AbstractIntegrationTest {
   void seed_withTheLocalProfileLocations_addsASampleCatalogue() throws IOException {
     migrateWithLocalLocations();
 
-    assertThat(count("product")).isEqualTo(4);
-    assertThat(count("product_variant")).isEqualTo(8);
+    assertThat(count("product")).isEqualTo(5);
+    assertThat(count("product_variant")).isEqualTo(10);
   }
 
   @Test
@@ -63,7 +63,7 @@ class LocalSeedTest extends AbstractIntegrationTest {
                 """,
                 String.class))
         .isEmpty();
-    assertThat(count("product_variant_colour")).isEqualTo(9);
+    assertThat(count("product_variant_colour")).isEqualTo(13);
   }
 
   @Test
@@ -109,8 +109,19 @@ class LocalSeedTest extends AbstractIntegrationTest {
   void seed_linksEveryProductToItsCareTermAndTheSaleToItsLabel() throws IOException {
     migrateWithLocalLocations();
 
-    assertThat(count("product where care_id is not null")).isEqualTo(4);
+    assertThat(count("product where care_id is not null")).isEqualTo(5);
     assertThat(count("product_variant where sale_label_id is not null")).isEqualTo(1);
+  }
+
+  @Test
+  void seed_hasPartsShadesLabelsAndOpeningHours() throws IOException {
+    migrateWithLocalLocations();
+
+    assertThat(count("product_variant_colour where part is not null")).isEqualTo(4);
+    assertThat(count("product_variant_colour where shade_hex is not null")).isEqualTo(2);
+    assertThat(count("product_image where label is not null")).isEqualTo(2);
+    assertThat(count("product where blouse_length_meters is not null")).isEqualTo(3);
+    assertThat(count("store_settings where opening_hours is not null")).isEqualTo(1);
   }
 
   @ParameterizedTest

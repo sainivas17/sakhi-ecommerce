@@ -11,4 +11,5 @@ public record ImageDetails(
     int width,
     int height,
     String altText,
+    ImageLabel label,
     boolean primary) {}

@@ -426,7 +426,7 @@ export interface paths {
         delete: operations["deleteImage"];
         options?: never;
         head?: never;
-        /** Change the alt text of a photo, or make it the primary one */
+        /** Change the alt text or label of a photo, or make it the primary one */
         patch: operations["updateImage"];
         trace?: never;
     };
@@ -534,7 +534,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The shop's name and contact details */
+        /** The shop's name, contact details, opening hours and hold time */
         get: operations["getStore"];
         put?: never;
         post?: never;
@@ -591,10 +591,17 @@ export interface components {
         ConfirmImageRequest: {
             /** @description May be empty until the saree is published */
             altText: string;
+            /**
+             * @description What the photo shows. Never needed to publish
+             * @enum {string|null}
+             */
+            label?: "FOLDED" | "BODY_BORDER" | "PALLU" | "BLOUSE" | "WORN" | null;
             /** @description From the upload URL response */
             storageKey: string;
         };
         CreateProductRequest: {
+            /** @description Only with a blouse piece */
+            blouseLengthMeters?: number | null;
             /**
              * Format: uuid
              * @description A term of type CARE
@@ -628,8 +635,8 @@ export interface components {
             type: "CATEGORY" | "FABRIC" | "COLOUR" | "OCCASION" | "SALE_LABEL" | "CARE";
         };
         CreateVariantRequest: {
-            /** @description 1 to 5 different terms of type COLOUR, main colour first */
-            colourIds: string[];
+            /** @description Main colour first. One can be repeated only as one BODY and one BORDER */
+            colours: components["schemas"]["VariantColourRequest"][];
             /**
              * Format: int32
              * @description Pieces on hand
@@ -724,6 +731,11 @@ export interface components {
             /** Format: uuid */
             id: string;
             isPrimary: boolean;
+            /**
+             * @description What the photo shows
+             * @enum {string|null}
+             */
+            label: "FOLDED" | "BODY_BORDER" | "PALLU" | "BLOUSE" | "WORN" | null;
             url: string;
             /** Format: int32 */
             width: number;
@@ -837,6 +849,7 @@ export interface components {
              * @enum {string}
              */
             availability: "AVAILABLE" | "RESERVED" | "SOLD_OUT";
+            blouseLengthMeters: number | null;
             /** Format: uuid */
             careId: string | null;
             /** Format: uuid */
@@ -898,19 +911,31 @@ export interface components {
         StoreResponse: {
             address: string | null;
             contactPhone: string | null;
+            /**
+             * Format: int32
+             * @description How long a confirmed piece is held
+             */
+            holdHours: number;
+            openingHours: string | null;
             storeName: string;
             /** @description E.164 */
             whatsappNumber: string | null;
         };
         StorefrontColour: {
-            /** @description #RRGGBB */
+            /** @description #RRGGBB. The exact shade, or else the colour of the list */
             hex: string;
             name: string;
+            /**
+             * @description Where the colour is on the saree
+             * @enum {string|null}
+             */
+            part: "BODY" | "BORDER" | null;
             slug: string;
         };
         StorefrontDetail: {
             /** @enum {string} */
             availability: "AVAILABLE" | "RESERVED" | "SOLD_OUT";
+            blouseLengthMeters: number | null;
             careInstructions: string | null;
             category: components["schemas"]["StorefrontTerm"];
             code: string;
@@ -942,6 +967,11 @@ export interface components {
             alt: string;
             /** Format: int32 */
             height: number;
+            /**
+             * @description What the photo shows
+             * @enum {string|null}
+             */
+            label: "FOLDED" | "BODY_BORDER" | "PALLU" | "BLOUSE" | "WORN" | null;
             url: string;
             /** Format: int32 */
             width: number;
@@ -1005,8 +1035,15 @@ export interface components {
             altText?: string | null;
             /** @description Only true. To change it back, make another photo the primary one */
             isPrimary?: boolean | null;
+            /**
+             * @description Null removes it
+             * @enum {string|null}
+             */
+            label?: "FOLDED" | "BODY_BORDER" | "PALLU" | "BLOUSE" | "WORN" | null;
         };
         UpdateProductRequest: {
+            /** @description Only with a blouse piece */
+            blouseLengthMeters?: number | null;
             /**
              * Format: uuid
              * @description A term of type CARE
@@ -1046,8 +1083,8 @@ export interface components {
             name: string;
         };
         UpdateVariantRequest: {
-            /** @description Leave out to keep the colours. Fixed once the saree was published */
-            colourIds?: string[] | null;
+            /** @description Leave out to keep them. It replaces every part and shade. Once the saree was published, the terms and their order are fixed */
+            colours?: components["schemas"]["VariantColourRequest"][] | null;
             isActive: boolean;
             /**
              * Format: int64
@@ -1099,13 +1136,35 @@ export interface components {
              */
             uploadUrl: string;
         };
+        VariantColourRequest: {
+            /**
+             * @description Where the colour is on the saree
+             * @enum {string|null}
+             */
+            part?: "BODY" | "BORDER" | null;
+            /** @description #RRGGBB. Without it the colour of the list is drawn */
+            shadeHex?: string | null;
+            /**
+             * Format: uuid
+             * @description A term of type COLOUR
+             */
+            termId: string;
+        };
+        VariantColourResponse: {
+            /** @enum {string|null} */
+            part: "BODY" | "BORDER" | null;
+            /** @description #RRGGBB, or null to draw the colour of the list */
+            shadeHex: string | null;
+            /** Format: uuid */
+            termId: string;
+        };
         VariantResponse: {
             /** @enum {string} */
             availability: "AVAILABLE" | "RESERVED" | "SOLD_OUT";
             code: string;
-            /** @description Main colour first */
-            colourIds: string[];
             colourKey: string;
+            /** @description Main colour first */
+            colours: components["schemas"]["VariantColourResponse"][];
             /** Format: uuid */
             id: string;
             /** @description The primary one first */

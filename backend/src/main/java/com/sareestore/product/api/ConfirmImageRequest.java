@@ -1,5 +1,6 @@
 package com.sareestore.product.api;
 
+import com.sareestore.media.domain.ImageLabel;
 import com.sareestore.product.domain.ImageEdit;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
@@ -10,4 +11,5 @@ public record ConfirmImageRequest(
     @Schema(description = "May be empty until the saree is published")
         @NotNull
         @Size(max = ImageEdit.MAX_ALT_TEXT_LENGTH)
-        String altText) {}
+        String altText,
+    @Schema(description = "What the photo shows. Never needed to publish") ImageLabel label) {}

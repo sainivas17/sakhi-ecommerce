@@ -2072,7 +2072,7 @@
         "security" : [ {
           "accessToken" : [ ]
         } ],
-        "summary" : "Change the alt text of a photo, or make it the primary one",
+        "summary" : "Change the alt text or label of a photo, or make it the primary one",
         "tags" : [ "Admin products" ]
       }
     },
@@ -2427,7 +2427,7 @@
             "description" : "The shop"
           }
         },
-        "summary" : "The shop's name and contact details",
+        "summary" : "The shop's name, contact details, opening hours and hold time",
         "tags" : [ "Store" ]
       }
     },
@@ -2510,6 +2510,11 @@
             "maxLength" : 250,
             "minLength" : 0
           },
+          "label" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the photo shows. Never needed to publish",
+            "enum" : [ "FOLDED", "BODY_BORDER", "PALLU", "BLOUSE", "WORN", null ]
+          },
           "storageKey" : {
             "type" : "string",
             "description" : "From the upload URL response"
@@ -2520,6 +2525,11 @@
       "CreateProductRequest" : {
         "type" : "object",
         "properties" : {
+          "blouseLengthMeters" : {
+            "type" : [ "number", "null" ],
+            "description" : "Only with a blouse piece",
+            "exclusiveMinimum" : 0
+          },
           "careId" : {
             "type" : [ "string", "null" ],
             "format" : "uuid",
@@ -2598,12 +2608,11 @@
       "CreateVariantRequest" : {
         "type" : "object",
         "properties" : {
-          "colourIds" : {
+          "colours" : {
             "type" : "array",
-            "description" : "1 to 5 different terms of type COLOUR, main colour first",
+            "description" : "Main colour first. One can be repeated only as one BODY and one BORDER",
             "items" : {
-              "type" : "string",
-              "format" : "uuid"
+              "$ref" : "#/components/schemas/VariantColourRequest"
             },
             "maxItems" : 5,
             "minItems" : 1
@@ -2643,7 +2652,7 @@
             "description" : "Without it the sale has already started"
           }
         },
-        "required" : [ "colourIds", "initialQuantity", "mrpPaise" ]
+        "required" : [ "colours", "initialQuantity", "mrpPaise" ]
       },
       "DetailVariant" : {
         "type" : "object",
@@ -2793,6 +2802,11 @@
           "isPrimary" : {
             "type" : "boolean"
           },
+          "label" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the photo shows",
+            "enum" : [ "FOLDED", "BODY_BORDER", "PALLU", "BLOUSE", "WORN", null ]
+          },
           "url" : {
             "type" : "string"
           },
@@ -2801,7 +2815,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "altText", "height", "id", "isPrimary", "url", "width" ]
+        "required" : [ "altText", "height", "id", "isPrimary", "label", "url", "width" ]
       },
       "LoginRequest" : {
         "type" : "object",
@@ -3042,6 +3056,9 @@
             "description" : "Over the colours that are turned on",
             "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
           },
+          "blouseLengthMeters" : {
+            "type" : [ "number", "null" ]
+          },
           "careId" : {
             "type" : [ "string", "null" ],
             "format" : "uuid"
@@ -3115,7 +3132,7 @@
             "enum" : [ "DRAFT", "PUBLISHED", "ARCHIVED" ]
           }
         },
-        "required" : [ "availability", "careId", "categoryId", "code", "description", "fabricId", "hasBlousePiece", "id", "internalNotes", "isFeatured", "lengthMeters", "name", "occasionIds", "publishedAt", "slug", "soldOutAt", "variants", "version", "visibility" ]
+        "required" : [ "availability", "blouseLengthMeters", "careId", "categoryId", "code", "description", "fabricId", "hasBlousePiece", "id", "internalNotes", "isFeatured", "lengthMeters", "name", "occasionIds", "publishedAt", "slug", "soldOutAt", "variants", "version", "visibility" ]
       },
       "RefreshResponse" : {
         "type" : "object",
@@ -3200,6 +3217,14 @@
           "contactPhone" : {
             "type" : [ "string", "null" ]
           },
+          "holdHours" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How long a confirmed piece is held"
+          },
+          "openingHours" : {
+            "type" : [ "string", "null" ]
+          },
           "storeName" : {
             "type" : "string"
           },
@@ -3208,23 +3233,28 @@
             "description" : "E.164"
           }
         },
-        "required" : [ "address", "contactPhone", "storeName", "whatsappNumber" ]
+        "required" : [ "address", "contactPhone", "holdHours", "openingHours", "storeName", "whatsappNumber" ]
       },
       "StorefrontColour" : {
         "type" : "object",
         "properties" : {
           "hex" : {
             "type" : "string",
-            "description" : "#RRGGBB"
+            "description" : "#RRGGBB. The exact shade, or else the colour of the list"
           },
           "name" : {
             "type" : "string"
+          },
+          "part" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the colour is on the saree",
+            "enum" : [ "BODY", "BORDER", null ]
           },
           "slug" : {
             "type" : "string"
           }
         },
-        "required" : [ "hex", "name", "slug" ]
+        "required" : [ "hex", "name", "part", "slug" ]
       },
       "StorefrontDetail" : {
         "type" : "object",
@@ -3232,6 +3262,9 @@
           "availability" : {
             "type" : "string",
             "enum" : [ "AVAILABLE", "RESERVED", "SOLD_OUT" ]
+          },
+          "blouseLengthMeters" : {
+            "type" : [ "number", "null" ]
           },
           "careInstructions" : {
             "type" : [ "string", "null" ]
@@ -3296,7 +3329,7 @@
             }
           }
         },
-        "required" : [ "availability", "careInstructions", "category", "code", "description", "displayVariant", "hasBlousePiece", "id", "lengthMeters", "maxPricePaise", "minPricePaise", "name", "occasions", "publishedAt", "slug", "variants" ]
+        "required" : [ "availability", "blouseLengthMeters", "careInstructions", "category", "code", "description", "displayVariant", "hasBlousePiece", "id", "lengthMeters", "maxPricePaise", "minPricePaise", "name", "occasions", "publishedAt", "slug", "variants" ]
       },
       "StorefrontImage" : {
         "type" : "object",
@@ -3308,6 +3341,11 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "label" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the photo shows",
+            "enum" : [ "FOLDED", "BODY_BORDER", "PALLU", "BLOUSE", "WORN", null ]
+          },
           "url" : {
             "type" : "string"
           },
@@ -3316,7 +3354,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "alt", "height", "url", "width" ]
+        "required" : [ "alt", "height", "label", "url", "width" ]
       },
       "StorefrontItems" : {
         "type" : "object",
@@ -3483,12 +3521,22 @@
           "isPrimary" : {
             "type" : [ "boolean", "null" ],
             "description" : "Only true. To change it back, make another photo the primary one"
+          },
+          "label" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null removes it",
+            "enum" : [ "FOLDED", "BODY_BORDER", "PALLU", "BLOUSE", "WORN", null ]
           }
         }
       },
       "UpdateProductRequest" : {
         "type" : "object",
         "properties" : {
+          "blouseLengthMeters" : {
+            "type" : [ "number", "null" ],
+            "description" : "Only with a blouse piece",
+            "exclusiveMinimum" : 0
+          },
           "careId" : {
             "type" : [ "string", "null" ],
             "format" : "uuid",
@@ -3579,12 +3627,11 @@
       "UpdateVariantRequest" : {
         "type" : "object",
         "properties" : {
-          "colourIds" : {
+          "colours" : {
             "type" : [ "array", "null" ],
-            "description" : "Leave out to keep the colours. Fixed once the saree was published",
+            "description" : "Leave out to keep them. It replaces every part and shade. Once the saree was published, the terms and their order are fixed",
             "items" : {
-              "type" : "string",
-              "format" : "uuid"
+              "$ref" : "#/components/schemas/VariantColourRequest"
             },
             "maxItems" : 5,
             "minItems" : 1
@@ -3664,6 +3711,45 @@
         },
         "required" : [ "expiresAt", "storageKey", "uploadUrl" ]
       },
+      "VariantColourRequest" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the colour is on the saree",
+            "enum" : [ "BODY", "BORDER", null ]
+          },
+          "shadeHex" : {
+            "type" : [ "string", "null" ],
+            "description" : "#RRGGBB. Without it the colour of the list is drawn",
+            "pattern" : "#[0-9A-Fa-f]{6}"
+          },
+          "termId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A term of type COLOUR"
+          }
+        },
+        "required" : [ "termId" ]
+      },
+      "VariantColourResponse" : {
+        "type" : "object",
+        "properties" : {
+          "part" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "BODY", "BORDER", null ]
+          },
+          "shadeHex" : {
+            "type" : [ "string", "null" ],
+            "description" : "#RRGGBB, or null to draw the colour of the list"
+          },
+          "termId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "part", "shadeHex", "termId" ]
+      },
       "VariantResponse" : {
         "type" : "object",
         "properties" : {
@@ -3674,16 +3760,15 @@
           "code" : {
             "type" : "string"
           },
-          "colourIds" : {
+          "colourKey" : {
+            "type" : "string"
+          },
+          "colours" : {
             "type" : "array",
             "description" : "Main colour first",
             "items" : {
-              "type" : "string",
-              "format" : "uuid"
+              "$ref" : "#/components/schemas/VariantColourResponse"
             }
-          },
-          "colourKey" : {
-            "type" : "string"
           },
           "id" : {
             "type" : "string",
@@ -3741,7 +3826,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "availability", "code", "colourIds", "colourKey", "id", "images", "isActive", "mrpPaise", "saleEndsAt", "saleLabelId", "salePricePaise", "saleStartsAt", "sortOrder", "stockFree", "stockOnHand", "stockReserved", "version" ]
+        "required" : [ "availability", "code", "colourKey", "colours", "id", "images", "isActive", "mrpPaise", "saleEndsAt", "saleLabelId", "salePricePaise", "saleStartsAt", "sortOrder", "stockFree", "stockOnHand", "stockReserved", "version" ]
       }
     },
     "securitySchemes" : {

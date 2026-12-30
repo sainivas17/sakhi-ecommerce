@@ -3,6 +3,7 @@ package com.sareestore.media;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sareestore.media.domain.ImageLabel;
 import com.sareestore.media.domain.ProductImage;
 import com.sareestore.media.domain.StoredFile;
 import com.sareestore.media.persistence.ProductImageRepository;
@@ -34,7 +35,7 @@ class ProductImagePersistenceTest extends AbstractPersistenceTest {
   void image_whenMadePrimary_isReloadedAsPrimaryWithItsFile() {
     UUID variantId = new CatalogueRows(jdbcTemplate).insertVariant();
     StoredFile file = new StoredFile("products/red.jpg", 1200, 1600, 250_000, "image/jpeg");
-    ProductImage image = new ProductImage(variantId, file, "Red silk saree", 3);
+    ProductImage image = new ProductImage(variantId, file, "Red silk saree", ImageLabel.PALLU, 3);
     image.makePrimary();
     ProductImage saved = productImageRepository.save(image);
     flushAndClear();
@@ -44,6 +45,7 @@ class ProductImagePersistenceTest extends AbstractPersistenceTest {
     assertThat(reloaded.variantId()).isEqualTo(variantId);
     assertThat(reloaded.file()).isEqualTo(file);
     assertThat(reloaded.altText()).isEqualTo("Red silk saree");
+    assertThat(reloaded.label()).isEqualTo(ImageLabel.PALLU);
     assertThat(reloaded.sortOrder()).isEqualTo(3);
     assertThat(reloaded.isPrimary()).isTrue();
   }
@@ -52,9 +54,9 @@ class ProductImagePersistenceTest extends AbstractPersistenceTest {
   void storageKey_whenAlreadyUsed_isRejectedByTheDatabase() {
     UUID variantId = new CatalogueRows(jdbcTemplate).insertVariant();
     StoredFile file = new StoredFile("images/one", 1200, 1600, 250_000, "image/jpeg");
-    productImageRepository.save(new ProductImage(variantId, file, "First", 1));
+    productImageRepository.save(new ProductImage(variantId, file, "First", null, 1));
     productImageRepository.flush();
-    productImageRepository.save(new ProductImage(variantId, file, "Second", 2));
+    productImageRepository.save(new ProductImage(variantId, file, "Second", null, 2));
 
     assertThatThrownBy(productImageRepository::flush)
         .isInstanceOf(DataIntegrityViolationException.class)

@@ -21,7 +21,9 @@ public class StoreController {
     this.settingsService = settingsService;
   }
 
-  @Operation(operationId = "getStore", summary = "The shop's name and contact details")
+  @Operation(
+      operationId = "getStore",
+      summary = "The shop's name, contact details, opening hours and hold time")
   @ApiResponse(responseCode = "200", description = "The shop")
   @GetMapping
   public StoreResponse store() {

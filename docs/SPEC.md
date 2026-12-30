@@ -210,7 +210,7 @@ All tables have `id uuid` primary key (except `event`, and `product_term`, `coll
 - Check: `stock_reserved >= 0 and stock_reserved <= stock_on_hand`.
 - Indexes: `sale_label_id`, `mrp_paise`.
 
-**product_variant_colour** (the 1 to 5 colours of a variant): `variant_id` FK, `term_id` FK term (type `COLOUR`), `position` (check: 1 to 5; 1 is the main colour), `part` (`BODY`, `BORDER`; nullable), `shade_hex` (nullable; check: `#RRGGBB`). Primary key on (`variant_id`, `position`), unique on (`variant_id`, `term_id`, `part`) with nulls not distinct, plus an index on `term_id`. The service checks the rest of the repeated-colour rule (§5.1).
+**product_variant_colour** (the 1 to 5 colours of a variant): `variant_id` FK, `term_id` FK term (type `COLOUR`), `position` (check: 1 to 5; 1 is the main colour), `part` (`BODY`, `BORDER`; nullable), `shade_hex` (nullable; check: `#RRGGBB`). Primary key on (`variant_id`, `position`), plus an index on `term_id`. Two partial unique indexes on (`variant_id`, `term_id`) enforce the repeated-colour rule (§5.1): one where `part is distinct from 'BORDER'`, one where `part is distinct from 'BODY'`. The service checks the same rule first, for a clear message.
 - Replaces `product_variant.colour_id` in slice 1.4. Each existing variant keeps its colour as position 1, and its `colour_key` is that colour's slug.
 
 **product_term**: `product_id`, `term_id` (occasions; many-to-many). Primary key on both, plus an index on `term_id`. Colours come from variants, not from here.
@@ -437,7 +437,7 @@ Pages have no prefix in English and `/hi`, `/te`, `/kn` or `/ml` in the other en
 ### 8.4 Caching
 
 - Product and listing fetches are tagged (`products`, `product:<slug>`, `taxonomy`). `/collections` has both `products` and `taxonomy`, because its covers come from sarees.
-- The backend calls `/api/revalidate` after a product, image, term, or availability change commits. Fallback: time-based revalidation every 5 minutes.
+- The backend calls `/api/revalidate` after a product, colour (price, parts and exact shades), image (also its label), term, or availability change commits. Fallback: time-based revalidation every 5 minutes.
 - Pages and fetches are cached per language. The tags are shared by all languages, so one revalidation refreshes them all.
 - The reserve endpoint is always the source of truth for availability.
 

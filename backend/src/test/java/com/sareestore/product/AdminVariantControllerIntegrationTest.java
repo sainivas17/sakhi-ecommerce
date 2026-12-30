@@ -56,7 +56,7 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     result
         .andExpect(status().isCreated())
         .andExpect(header().string(HttpHeaders.LOCATION, VARIANTS + "/" + id))
-        .andExpect(jsonPath("$.colourIds", contains(red.toString(), gold.toString())))
+        .andExpect(jsonPath("$.colours[*].termId", contains(red.toString(), gold.toString())))
         .andExpect(jsonPath("$.colourKey").value("red_gold"))
         .andExpect(jsonPath("$.code").value("SR-0001-RED-GOLD"))
         .andExpect(jsonPath("$.mrpPaise").value(100_000))
@@ -68,32 +68,82 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 5})
   void add_withOneToFiveColours_isAccepted(int count) throws Exception {
-    add(with(variantBody(), "colourIds", colours(count)))
+    add(with(variantBody(), "colours", plain(colours(count))))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.colourIds.length()").value(count));
+        .andExpect(jsonPath("$.colours.length()").value(count));
   }
 
   @ParameterizedTest
   @ValueSource(ints = {0, 6})
   void add_withNoneOrTooManyColours_isInvalid(int count) throws Exception {
-    expectInvalid(add(with(variantBody(), "colourIds", colours(count))), "colourIds");
+    expectInvalid(add(with(variantBody(), "colours", plain(colours(count)))), "colours");
   }
 
   @Test
   void add_withARepeatedColour_isInvalid() throws Exception {
-    expectInvalid(add(variantBody(red, gold, red)), "colourIds");
+    expectInvalid(add(variantBody(red, gold, red)), "colours");
+  }
+
+  @Test
+  void add_withAColourAsBodyAndBorder_isAccepted() throws Exception {
+    add(with(variantBody(), "colours", List.of(shade(red, "BODY", "#D98880"), part(red, "BORDER"))))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.colourKey").value("red_red"))
+        .andExpect(jsonPath("$.code").value("SR-0001-RED-RED"))
+        .andExpect(jsonPath("$.colours[*].part", contains("BODY", "BORDER")))
+        .andExpect(jsonPath("$.colours[*].shadeHex", contains("#D98880", null)));
+  }
+
+  /** Each value holds the parts of one colour, used that many times. */
+  @ParameterizedTest
+  @ValueSource(strings = {"NONE NONE", "NONE BODY", "NONE BORDER", "BODY BODY", "BODY BORDER NONE"})
+  void add_withARepeatedColourInAnyOtherWay_isInvalid(String parts) throws Exception {
+    List<Map<String, Object>> colours =
+        Stream.of(parts.split(" ", -1))
+            .map(part ->
+                part.equals("NONE") ? Map.<String, Object>of("termId", red) : part(red, part))
+            .toList();
+
+    expectInvalid(add(with(variantBody(), "colours", colours)), "colours");
+  }
+
+  @Test
+  void add_withAnUnknownPart_isInvalid() throws Exception {
+    add(with(variantBody(), "colours", List.of(part(red, "PALLU"))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
+  @Test
+  void add_withDifferentColoursInTheSamePart_isAccepted() throws Exception {
+    add(with(variantBody(), "colours", List.of(part(red, "BORDER"), part(gold, "BORDER"))))
+        .andExpect(status().isCreated());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "red", "B3202A", "#B32", "#B3202G", "#B3202A00"})
+  void add_withAnInvalidShade_isInvalid(String shadeHex) throws Exception {
+    expectInvalid(
+        add(with(variantBody(), "colours", List.of(shade(red, "BODY", shadeHex)))),
+        "colours[0].shadeHex");
+  }
+
+  @Test
+  void add_withoutATermId_isInvalid() throws Exception {
+    expectInvalid(
+        add(with(variantBody(), "colours", List.of(Map.of("part", "BODY")))), "colours[0].termId");
   }
 
   @Test
   void add_withATermOfAnotherType_isInvalid() throws Exception {
-    expectInvalid(add(variantBody(red, term("FABRIC", "silk"))), "colourIds");
+    expectInvalid(add(variantBody(red, term("FABRIC", "silk"))), "colours");
   }
 
   @Test
   void add_withAColourThatIsTurnedOff_isInvalid() throws Exception {
     turnOff(gold);
 
-    expectInvalid(add(variantBody(red, gold)), "colourIds");
+    expectInvalid(add(variantBody(red, gold)), "colours");
   }
 
   @Test
@@ -224,14 +274,15 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     UUID id = addVariant(productId, red, gold);
     List<UUID> colourIds = keepsRed ? List.of(gold, red) : List.of(gold);
 
-    update(id, with(variantEdit(100_000, 0), "colourIds", colourIds)).andExpect(status().isOk());
+    update(id, with(variantEdit(100_000, 0), "colours", plain(colourIds)))
+        .andExpect(status().isOk());
 
     fetchProduct(productId)
         .andExpect(jsonPath("$.variants[0].colourKey").value(key))
         .andExpect(jsonPath("$.variants[0].code").value(code))
         .andExpect(
             jsonPath(
-                "$.variants[0].colourIds",
+                "$.variants[0].colours[*].termId",
                 contains(colourIds.stream().map(UUID::toString).toArray())));
   }
 
@@ -240,7 +291,7 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     addVariant(productId, red);
     UUID id = addVariant(productId, gold);
 
-    update(id, with(variantEdit(100_000, 0), "colourIds", List.of(red)))
+    update(id, with(variantEdit(100_000, 0), "colours", plain(List.of(red))))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.detail").value(containsString("SR-0001-RED")));
   }
@@ -249,7 +300,7 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
   void update_toColoursThatGiveTheSameCode_isAccepted() throws Exception {
     UUID id = addVariant(productId, colour("red-gold"));
 
-    update(id, with(variantEdit(100_000, 0), "colourIds", List.of(red, gold)))
+    update(id, with(variantEdit(100_000, 0), "colours", plain(List.of(red, gold))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.colourKey").value("red_gold"))
         .andExpect(jsonPath("$.code").value("SR-0001-RED-GOLD"));
@@ -260,7 +311,7 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     UUID id = addVariant(productId, red);
     markAsOncePublished();
 
-    update(id, with(variantEdit(100_000, 0), "colourIds", List.of(gold)))
+    update(id, with(variantEdit(100_000, 0), "colours", plain(List.of(gold))))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT"));
 
@@ -272,9 +323,68 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     UUID id = addVariant(productId, red);
     markAsOncePublished();
 
-    update(id, with(variantEdit(120_000, 0), "colourIds", List.of(red)))
+    update(id, with(variantEdit(120_000, 0), "colours", plain(List.of(red))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.mrpPaise").value(120_000));
+  }
+
+  @Test
+  void update_ofThePartAndShadeAfterTheFirstPublish_keepsTheKeyAndCode() throws Exception {
+    UUID id = addVariant(productId, red, gold);
+    markAsOncePublished();
+    List<Map<String, Object>> colours =
+        List.of(shade(red, "BODY", "#D98880"), part(gold, "BORDER"));
+
+    update(id, with(variantEdit(100_000, 0), "colours", colours))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.colours[*].part", contains("BODY", "BORDER")))
+        .andExpect(jsonPath("$.colours[0].shadeHex").value("#D98880"))
+        .andExpect(jsonPath("$.colourKey").value("red_gold"))
+        .andExpect(jsonPath("$.code").value("SR-0001-RED-GOLD"))
+        .andExpect(jsonPath("$.version").value(1));
+
+    assertThat(audited(id, "VARIANT_UPDATED", "colours")).contains("BODY", "#D98880");
+  }
+
+  @Test
+  void update_toAnotherOrderAfterTheFirstPublish_isAConflict() throws Exception {
+    UUID id = addVariant(productId, red, gold);
+    markAsOncePublished();
+
+    update(id, with(variantEdit(100_000, 0), "colours", plain(List.of(gold, red))))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void update_thatSwapsThePartsOfARepeatedColour_isAccepted() throws Exception {
+    List<Map<String, Object>> before = List.of(part(red, "BODY"), part(red, "BORDER"));
+    List<Map<String, Object>> after = List.of(part(red, "BORDER"), part(red, "BODY"));
+    UUID id = idIn(add(with(variantBody(), "colours", before)));
+    markAsOncePublished();
+
+    update(id, with(variantEdit(100_000, 0), "colours", after)).andExpect(status().isOk());
+
+    fetchProduct(productId)
+        .andExpect(jsonPath("$.variants[0].colours[*].part", contains("BORDER", "BODY")))
+        .andExpect(jsonPath("$.variants[0].colourKey").value("red_red"));
+  }
+
+  @Test
+  void update_withoutColours_keepsThePartsAndShades() throws Exception {
+    UUID id = idIn(add(with(variantBody(), "colours", List.of(shade(red, "BODY", "#D98880")))));
+
+    update(id, variantEdit(120_000, 0))
+        .andExpect(jsonPath("$.colours[0].part").value("BODY"))
+        .andExpect(jsonPath("$.colours[0].shadeHex").value("#D98880"));
+  }
+
+  @Test
+  void update_withColoursWithoutPartsAndShades_removesThem() throws Exception {
+    UUID id = idIn(add(with(variantBody(), "colours", List.of(shade(red, "BODY", "#D98880")))));
+
+    update(id, with(variantEdit(100_000, 0), "colours", plain(List.of(red))))
+        .andExpect(jsonPath("$.colours[0].part").isEmpty())
+        .andExpect(jsonPath("$.colours[0].shadeHex").isEmpty());
   }
 
   @Test
@@ -285,7 +395,7 @@ class AdminVariantControllerIntegrationTest extends AbstractCatalogueApiTest {
     turnOff(red);
     Map<String, Object> edit = with(variantEdit(120_000, 0), "saleLabelId", label);
 
-    update(id, with(edit, "colourIds", List.of(red, gold))).andExpect(status().isOk());
+    update(id, with(edit, "colours", plain(List.of(red, gold)))).andExpect(status().isOk());
   }
 
   @Test

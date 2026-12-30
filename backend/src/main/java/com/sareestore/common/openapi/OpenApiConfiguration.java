@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -32,6 +33,8 @@ public class OpenApiConfiguration {
 
   private static final String PROBLEM_REF = Components.COMPONENTS_SCHEMAS_REF + ProblemSchema.NAME;
 
+  private static final String NULL_TYPE = "null";
+
   /** Every request body is a record with this ending. */
   private static final String REQUEST_SUFFIX = "Request";
 
@@ -54,24 +57,45 @@ public class OpenApiConfiguration {
   }
 
   /**
-   * In a request, leaving out an optional field and sending null mean the same. Saying so lets a
-   * form send back the nulls it was given. Works for plain values and lists, which all of these
-   * fields are; an optional enum or object would need more than another type.
+   * In a request, an optional field can also be sent as null. Saying so lets a form send back the
+   * nulls it was given. It means the same as leaving the field out, unless its description says
+   * otherwise. Works for plain values, enums and lists; an optional object would need more than
+   * another type.
+   *
+   * <p>An enum that can be null, in a request or a response, must also list null as a value.
    */
   @Bean
-  OpenApiCustomizer nullableRequestFields() {
-    return openApi ->
-        openApi.getComponents().getSchemas().keySet().stream()
-            .filter(name -> name.endsWith(REQUEST_SUFFIX))
-            .forEach(
-                name -> allowNullInOptionalFields(openApi.getComponents().getSchemas().get(name)));
+  OpenApiCustomizer nullableFields() {
+    return openApi -> {
+      openApi.getComponents().getSchemas().keySet().stream()
+          .filter(name -> name.endsWith(REQUEST_SUFFIX))
+          .forEach(
+              name -> allowNullInOptionalFields(openApi.getComponents().getSchemas().get(name)));
+      for (Schema<?> schema : openApi.getComponents().getSchemas().values()) {
+        if (schema.getProperties() != null) {
+          for (Schema<?> field : schema.getProperties().values()) {
+            listNullInNullableEnum(field);
+          }
+        }
+      }
+    };
+  }
+
+  private static <T> void listNullInNullableEnum(Schema<T> field) {
+    List<T> values = field.getEnum();
+    if (values == null || !field.getTypes().contains(NULL_TYPE) || values.contains(null)) {
+      return;
+    }
+    List<T> withNull = new ArrayList<>(values);
+    withNull.add(null);
+    field.setEnum(withNull);
   }
 
   private static void allowNullInOptionalFields(Schema<?> request) {
     List<String> required = Objects.requireNonNullElse(request.getRequired(), List.of());
     request.getProperties().keySet().stream()
         .filter(Predicate.not(required::contains))
-        .forEach(name -> request.getProperties().get(name).addType("null"));
+        .forEach(name -> request.getProperties().get(name).addType(NULL_TYPE));
   }
 
   /** The annotations give an error the media type of the endpoint's successful response. */

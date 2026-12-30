@@ -47,11 +47,19 @@ public final class CatalogueRows {
   }
 
   public void insertVariantColour(UUID variantId, UUID colourId, int position) {
+    insertVariantColour(variantId, colourId, position, null);
+  }
+
+  public void insertVariantColour(UUID variantId, UUID colourId, int position, String part) {
     jdbcTemplate.update(
-        "insert into product_variant_colour (variant_id, term_id, position) values (?, ?, ?)",
+        """
+        insert into product_variant_colour (variant_id, term_id, position, part)
+        values (?, ?, ?, ?)
+        """,
         variantId,
         colourId,
-        position);
+        position,
+        part);
   }
 
   public UUID insertProduct(String code) {

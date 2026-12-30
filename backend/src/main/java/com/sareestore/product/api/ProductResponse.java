@@ -39,6 +39,10 @@ public record ProductResponse(
         BigDecimal lengthMeters,
     @Schema(requiredMode = RequiredMode.REQUIRED) boolean hasBlousePiece,
     @Schema(
+            types = {"number", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        BigDecimal blouseLengthMeters,
+    @Schema(
             types = {"string", "null"},
             requiredMode = RequiredMode.REQUIRED)
         UUID careId,
@@ -78,6 +82,7 @@ public record ProductResponse(
         product.occasionIds(),
         product.lengthMeters(),
         product.hasBlousePiece(),
+        product.blouseLengthMeters(),
         product.careId(),
         product.internalNotes(),
         product.isFeatured(),

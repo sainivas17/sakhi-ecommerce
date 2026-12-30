@@ -1,5 +1,6 @@
 package com.sareestore.product.domain;
 
+import com.sareestore.common.error.InvalidFieldException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Set;
@@ -19,6 +20,7 @@ public record ProductDetails(
     Set<UUID> occasionIds,
     BigDecimal lengthMeters,
     boolean hasBlousePiece,
+    BigDecimal blouseLengthMeters,
     UUID careId,
     String internalNotes,
     boolean featured) {
@@ -28,9 +30,21 @@ public record ProductDetails(
     description = textOrNull(description);
     internalNotes = textOrNull(internalNotes);
     occasionIds = Set.copyOf(occasionIds);
-    if (lengthMeters != null) {
-      lengthMeters = lengthMeters.setScale(Product.LENGTH_DECIMALS, RoundingMode.HALF_UP);
+    lengthMeters = atStoredScale(lengthMeters);
+    blouseLengthMeters = atStoredScale(blouseLengthMeters);
+  }
+
+  /**
+   * @throws InvalidFieldException if there is a blouse length without a blouse piece
+   */
+  void requireValid() {
+    if (blouseLengthMeters != null && !hasBlousePiece) {
+      throw new InvalidFieldException("blouseLengthMeters", "is only allowed with a blouse piece");
     }
+  }
+
+  private static BigDecimal atStoredScale(BigDecimal length) {
+    return length == null ? null : length.setScale(Product.LENGTH_DECIMALS, RoundingMode.HALF_UP);
   }
 
   private static String textOrNull(String text) {

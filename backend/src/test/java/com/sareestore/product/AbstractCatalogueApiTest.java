@@ -85,10 +85,23 @@ abstract class AbstractCatalogueApiTest extends AbstractIntegrationTest {
 
   static Map<String, Object> variantBody(UUID... colourIds) {
     Map<String, Object> body = new HashMap<>();
-    body.put("colourIds", List.of(colourIds));
+    body.put("colours", plain(List.of(colourIds)));
     body.put("mrpPaise", 100_000);
     body.put("initialQuantity", 5);
     return body;
+  }
+
+  /** Colours without a part or shade. */
+  static List<Map<String, Object>> plain(List<UUID> colourIds) {
+    return colourIds.stream().map(id -> Map.<String, Object>of("termId", id)).toList();
+  }
+
+  static Map<String, Object> part(UUID colourId, String part) {
+    return Map.of("termId", colourId, "part", part);
+  }
+
+  static Map<String, Object> shade(UUID colourId, String part, String shadeHex) {
+    return Map.of("termId", colourId, "part", part, "shadeHex", shadeHex);
   }
 
   static Map<String, Object> variantEdit(long mrpPaise, long version) {

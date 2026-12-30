@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sareestore.support.AbstractPersistenceTest;
 import com.sareestore.support.CatalogueRows;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -67,12 +68,80 @@ class CatalogueSchemaTest extends AbstractPersistenceTest {
   }
 
   @Test
-  void variantColour_whenRepeatedOnOneVariant_isRejected() {
+  void variantColour_whenRepeatedAsBodyAndBorder_isAccepted() {
     UUID colourId = rows.insertColour();
-    UUID variantId = rows.insertVariant(rows.insertProduct("SR-1"), colourId);
+    UUID variantId = rows.insertVariant(rows.insertProduct("SR-1"), "teal_teal");
+    rows.insertVariantColour(variantId, colourId, 1, "BODY");
+
+    assertThatCode(() -> rows.insertVariantColour(variantId, colourId, 2, "BORDER"))
+        .doesNotThrowAnyException();
+  }
+
+  /** An empty value is no part. */
+  @ParameterizedTest
+  @CsvSource({
+    ", , product_variant_colour_once_except",
+    ", BODY, product_variant_colour_once_except_border",
+    "BODY, , product_variant_colour_once_except_border",
+    ", BORDER, product_variant_colour_once_except_body",
+    "BORDER, , product_variant_colour_once_except_body",
+    "BODY, BODY, product_variant_colour_once_except_border",
+    "BORDER, BORDER, product_variant_colour_once_except_body"
+  })
+  void variantColour_whenRepeatedInAnyOtherWay_isRejected(
+      String first, String second, String index) {
+    UUID colourId = rows.insertColour();
+    UUID variantId = rows.insertVariant(rows.insertProduct("SR-1"), "teal_teal");
+    rows.insertVariantColour(variantId, colourId, 1, first);
+
+    assertRejectedBy(index, () -> rows.insertVariantColour(variantId, colourId, 2, second));
+  }
+
+  @Test
+  void variantColour_whenThePartIsUnknown_isRejected() {
+    UUID variantId = rows.insertVariant();
+    UUID colourId = rows.insertColour();
 
     assertRejectedBy(
-        "product_variant_colour_pkey", () -> rows.insertVariantColour(variantId, colourId, 2));
+        "product_variant_colour_part_known",
+        () -> rows.insertVariantColour(variantId, colourId, 2, "PALLU"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "red", "#B32", "#B3202G", "x#B3202A"})
+  void variantColour_whenTheShadeIsNotAHexValue_isRejected(String shadeHex) {
+    rows.insertVariant();
+
+    assertRejectedBy(
+        "product_variant_colour_shade_format",
+        () -> jdbcTemplate.update("update product_variant_colour set shade_hex = ?", shadeHex));
+  }
+
+  @Test
+  void image_whenTheLabelIsUnknown_isRejected() {
+    rows.insertImage(rows.insertVariant(), true);
+
+    assertRejectedBy(
+        "product_image_label_known",
+        () -> jdbcTemplate.update("update product_image set label = 'SLEEVE'"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "true, 0, product_blouse_length_positive",
+    "false, 0.8, product_blouse_length_needs_blouse_piece"
+  })
+  void product_whenTheBlouseLengthDoesNotFit_isRejected(
+      boolean hasBlousePiece, BigDecimal length, String constraint) {
+    rows.insertProduct("SR-1");
+
+    assertRejectedBy(
+        constraint,
+        () ->
+            jdbcTemplate.update(
+                "update product set has_blouse_piece = ?, blouse_length_meters = ?",
+                hasBlousePiece,
+                length));
   }
 
   @Test
@@ -81,8 +150,7 @@ class CatalogueSchemaTest extends AbstractPersistenceTest {
     UUID colourId = rows.insertColour();
 
     assertRejectedBy(
-        "product_variant_colour_position_key",
-        () -> rows.insertVariantColour(variantId, colourId, 1));
+        "product_variant_colour_pkey", () -> rows.insertVariantColour(variantId, colourId, 1));
   }
 
   @ParameterizedTest

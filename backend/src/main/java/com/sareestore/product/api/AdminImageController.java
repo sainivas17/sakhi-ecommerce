@@ -115,7 +115,8 @@ public class AdminImageController {
             AdminTokens.adminUserId(accessToken),
             variantId,
             request.storageKey(),
-            request.altText());
+            request.altText(),
+            request.label());
     ImageResponse body = ImageResponse.from(saved.image());
     if (!saved.isNew()) {
       return ResponseEntity.ok(body);
@@ -127,7 +128,7 @@ public class AdminImageController {
 
   @Operation(
       operationId = "updateImage",
-      summary = "Change the alt text of a photo, or make it the primary one")
+      summary = "Change the alt text or label of a photo, or make it the primary one")
   @ApiResponse(responseCode = "200", description = "Changed")
   @ApiResponse(
       responseCode = "404",

@@ -57,6 +57,7 @@ class EntityTimestampsTest extends AbstractPersistenceTest {
   }
 
   private static ProductDetails details(String name) {
-    return new ProductDetails(name, null, null, null, Set.of(), null, false, null, null, false);
+    return new ProductDetails(
+        name, null, null, null, Set.of(), null, false, null, null, null, false);
   }
 }

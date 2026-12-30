@@ -16,7 +16,7 @@ public record VariantResponse(
     @Schema(requiredMode = RequiredMode.REQUIRED) String code,
     @Schema(requiredMode = RequiredMode.REQUIRED) String colourKey,
     @Schema(description = "Main colour first", requiredMode = RequiredMode.REQUIRED)
-        List<UUID> colourIds,
+        List<VariantColourResponse> colours,
     @Schema(requiredMode = RequiredMode.REQUIRED) long mrpPaise,
     @Schema(
             types = {"integer", "null"},
@@ -51,7 +51,7 @@ public record VariantResponse(
         variant.id(),
         variant.code(),
         variant.colourKey(),
-        variant.colourIds(),
+        variant.colours().stream().map(VariantColourResponse::from).toList(),
         pricing.mrpPaise(),
         pricing.salePricePaise(),
         pricing.saleLabelId(),

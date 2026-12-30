@@ -3,6 +3,7 @@ package com.sareestore.product.domain;
 import com.sareestore.audit.domain.AuditService;
 import com.sareestore.common.error.InvalidFieldException;
 import com.sareestore.media.domain.ImageDetails;
+import com.sareestore.media.domain.ImageLabel;
 import com.sareestore.media.domain.ImageNotFoundException;
 import com.sareestore.media.domain.ImageService;
 import com.sareestore.media.domain.StoredFile;
@@ -80,20 +81,21 @@ public class VariantImageService {
    * @throws TooManyImagesException if the variant is full
    */
   @Transactional
-  public SavedImage add(UUID adminUserId, UUID variantId, StoredFile file, String altText) {
+  public SavedImage add(
+      UUID adminUserId, UUID variantId, StoredFile file, String altText, ImageLabel label) {
     productLocks.lockByVariant(variantId);
     Optional<ImageDetails> existing = imageService.findByStorageKey(file.storageKey());
     if (existing.isPresent()) {
       return SavedImage.before(existing.get());
     }
-    ImageDetails added = imageService.add(variantId, file, altText);
+    ImageDetails added = imageService.add(variantId, file, altText, label);
     auditService.recordCreation(
         adminUserId, ADDED, AuditSnapshots.IMAGE, added.id(), AuditSnapshots.of(added));
     return SavedImage.now(added);
   }
 
   /**
-   * Changes the alt text, whether it is the primary photo, or both.
+   * Changes the alt text, the label, whether it is the primary photo, or several of these.
    *
    * @throws ImageNotFoundException if the variant has no such photo
    * @throws ProductNotPublishableException if a published product would become incomplete
@@ -103,6 +105,7 @@ public class VariantImageService {
     ProductWithVariants current = productLocks.lockByVariant(variantId);
     ImageDetails before = imageService.get(variantId, imageId);
     edit.newAltText().ifPresent(altText -> imageService.describe(variantId, imageId, altText));
+    edit.newLabel().ifPresent(change -> imageService.relabel(variantId, imageId, change.label()));
     if (edit.makesPrimary()) {
       imageService.makePrimary(variantId, imageId);
     }

@@ -4,6 +4,7 @@ import com.sareestore.product.domain.VariantColours;
 import com.sareestore.product.domain.VariantEdit;
 import com.sareestore.product.domain.VariantPricing;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -13,9 +14,12 @@ import java.util.List;
 import java.util.UUID;
 
 public record UpdateVariantRequest(
-    @Schema(description = "Leave out to keep the colours. Fixed once the saree was published")
+    @Schema(
+            description =
+                "Leave out to keep them. It replaces every part and shade. Once the saree was "
+                    + "published, the terms and their order are fixed")
         @Size(min = VariantColours.MIN, max = VariantColours.MAX)
-        List<@NotNull UUID> colourIds,
+        List<@NotNull @Valid VariantColourRequest> colours,
     @Schema(description = "In paise") @NotNull @Positive Long mrpPaise,
     @Schema(description = "In paise, lower than the MRP. Without it there is no sale") @Positive
         Long salePricePaise,
@@ -28,7 +32,7 @@ public record UpdateVariantRequest(
 
   VariantEdit toEdit() {
     return new VariantEdit(
-        colourIds,
+        colours == null ? null : VariantColourRequest.toColours(colours),
         new VariantPricing(mrpPaise, salePricePaise, saleLabelId, saleStartsAt, saleEndsAt),
         isActive,
         version);

@@ -2,6 +2,7 @@ package com.sareestore.settings;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sareestore.support.AbstractIntegrationTest;
@@ -25,11 +26,11 @@ class StoreControllerIntegrationTest extends AbstractIntegrationTest {
     this.jdbcTemplate = jdbcTemplate;
   }
 
-  /** The strict comparison also proves that the reservation rules are left out. */
+  /** The strict comparison also proves that the other reservation rules are left out. */
   @Test
-  void store_returnsTheNameAndContactDetailsOnly() throws Exception {
+  void store_returnsOnlyWhatShoppersMayKnow() throws Exception {
     jdbcTemplate.update(
-        "update store_settings set whatsapp_number = '+910000000000', address = '1 Main Road'");
+        "update store_settings set whatsapp_number = '+910000000000', address = '1 Main Road', opening_hours = 'Every day, 10 to 8'");
 
     mockMvc
         .perform(get("/api/v1/store"))
@@ -39,8 +40,16 @@ class StoreControllerIntegrationTest extends AbstractIntegrationTest {
                 .json(
                     """
                     {"storeName": "Saree Store", "whatsappNumber": "+910000000000",
-                     "contactPhone": null, "address": "1 Main Road"}
+                     "contactPhone": null, "address": "1 Main Road",
+                     "openingHours": "Every day, 10 to 8", "holdHours": 48}
                     """,
                     JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void store_whenTheHoldTimeChanges_returnsTheNewOne() throws Exception {
+    jdbcTemplate.update("update store_settings set hold_hours = 24");
+
+    mockMvc.perform(get("/api/v1/store")).andExpect(jsonPath("$.holdHours").value(24));
   }
 }

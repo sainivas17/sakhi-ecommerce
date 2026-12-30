@@ -29,7 +29,7 @@ public interface ProductVariantRepository
   @Query(
       """
       select distinct variant from ProductVariant variant
-      left join fetch variant.colourIds
+      left join fetch variant.colours
       where variant.product.id in :productIds
       order by variant.sortOrder, variant.id
       """)
@@ -39,7 +39,7 @@ public interface ProductVariantRepository
   @Query(
       """
       select distinct variant from ProductVariant variant
-      left join fetch variant.colourIds
+      left join fetch variant.colours
       where variant.product.id in :productIds and variant.active
       order by variant.sortOrder, variant.id
       """)

@@ -15,6 +15,8 @@ public class StoreSettings extends BaseEntity {
 
   private String address;
 
+  private String openingHours;
+
   private int holdHours;
 
   private int pendingExpiryHours;
@@ -40,6 +42,10 @@ public class StoreSettings extends BaseEntity {
 
   public String address() {
     return address;
+  }
+
+  public String openingHours() {
+    return openingHours;
   }
 
   public int holdHours() {

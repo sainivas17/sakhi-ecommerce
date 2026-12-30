@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.json.JsonCompareMode;
@@ -55,6 +56,7 @@ class ProductDetailIntegrationTest extends AbstractStorefrontTest {
         List.of(named("OCCASION", "wedding", "Wedding"), named("OCCASION", "festive", "Festive")));
     details.put("lengthMeters", 6.25);
     details.put("hasBlousePiece", true);
+    details.put("blouseLengthMeters", 0.8);
     details.put("internalNotes", "secret");
     jdbcTemplate.update("update term set sort_order = 1 where slug = 'festive'");
     jdbcTemplate.update("update term set sort_order = 2 where slug = 'wedding'");
@@ -65,12 +67,12 @@ class ProductDetailIntegrationTest extends AbstractStorefrontTest {
 
     String colours =
         """
-        [{"slug": "red", "name": "Red", "hex": "#B3202A"},
-         {"slug": "gold", "name": "Gold", "hex": "#B3202A"}]
+        [{"slug": "red", "name": "Red", "hex": "#B3202A", "part": null},
+         {"slug": "gold", "name": "Gold", "hex": "#B3202A", "part": null}]
         """;
     String image =
         """
-        {"url": "%s", "width": 1, "height": 1, "alt": "Saree"}
+        {"url": "%s", "width": 1, "height": 1, "alt": "Saree", "label": null}
         """
             .formatted(photoUrl(variantId));
     String price =
@@ -96,11 +98,85 @@ class ProductDetailIntegrationTest extends AbstractStorefrontTest {
                        "availability": "AVAILABLE", "images": [%4$s]}],
                      "displayVariant": {"id": "%2$s", "colourKey": "red_gold", "colours": %3$s,
                        %5$s, "primaryImage": %4$s},
-                     "lengthMeters": 6.25, "hasBlousePiece": true,
+                     "lengthMeters": 6.25, "hasBlousePiece": true, "blouseLengthMeters": 0.8,
                      "careInstructions": "Dry clean only.", "publishedAt": "%6$s"}
                     """
                         .formatted(productId, variantId, colours, image, price, clock.instant()),
                     JsonCompareMode.STRICT));
+  }
+
+  /**
+   * Shoppers get a new part, shade or label as soon as it is saved, like a new price. Slice 4.4
+   * adds the call that also refreshes the storefront's cached pages.
+   */
+  @Test
+  void partShadeAndLabel_changedOnAPublishedSaree_areShownAtOnce() throws Exception {
+    UUID productId = draft("Temple");
+    UUID variantId = variant(productId, 100_000, 1, red, gold);
+    publish(productId);
+    UUID imageId = jdbcTemplate.queryForObject("select id from product_image", UUID.class);
+
+    put(
+            VARIANTS + "/" + variantId,
+            with(
+                variantEdit(100_000, 0),
+                "colours",
+                List.of(shade(red, "BODY", "#D98880"), part(gold, "BORDER"))))
+        .andExpect(status().isOk());
+    send(
+            HttpMethod.PATCH,
+            VARIANTS + "/" + variantId + "/images/" + imageId,
+            Map.of("label", "PALLU"),
+            "STAFF")
+        .andExpect(status().isOk());
+
+    openSaree(productId)
+        .andExpect(jsonPath("$.variants[0].colours[*].hex", contains("#D98880", "#B3202A")))
+        .andExpect(jsonPath("$.variants[0].colours[*].part", contains("BODY", "BORDER")))
+        .andExpect(jsonPath("$.variants[0].images[0].label").value("PALLU"));
+    browse("")
+        .andExpect(jsonPath("$.items[0].displayVariant.colours[0].hex").value("#D98880"))
+        .andExpect(jsonPath("$.items[0].displayVariant.primaryImage.label").value("PALLU"));
+  }
+
+  @Test
+  void partChange_datesTheSareeInTheSitemapLikeAPriceChange() throws Exception {
+    UUID productId = draft("Temple");
+    UUID variantId = variant(productId, 100_000, 1, red);
+    publish(productId);
+    clock.advance(Duration.ofHours(1));
+
+    put(
+            VARIANTS + "/" + variantId,
+            with(variantEdit(100_000, 0), "colours", List.of(part(red, "BODY"))))
+        .andExpect(status().isOk());
+
+    open(PUBLIC + "/sitemap")
+        .andExpect(jsonPath("$.items[0].updatedAt").value(clock.instant().toString()));
+  }
+
+  @Test
+  void shade_neverChangesFilters() throws Exception {
+    UUID productId = draft("Temple");
+    Map<String, Object> asBlue = Map.of("colours", List.of(shade(red, "BODY", "#1F4E9C")));
+    variant(productId, asBlue);
+    publish(productId);
+
+    browse("colour=red").andExpect(jsonPath(NAMES, contains("Temple")));
+    browse("colour=blue").andExpect(jsonPath(NAMES, empty()));
+  }
+
+  @Test
+  void colourThatIsBodyAndBorder_isListedOnce() throws Exception {
+    UUID productId = draft("Temple");
+    variant(productId, Map.of("colours", List.of(part(red, "BODY"), part(red, "BORDER"))));
+    publish(productId);
+
+    browse("colour=red")
+        .andExpect(jsonPath("$.totalItems").value(1))
+        .andExpect(jsonPath("$.items[0].displayVariant.colourKey").value("red_red"))
+        .andExpect(
+            jsonPath("$.items[0].displayVariant.colours[*].part", contains("BODY", "BORDER")));
   }
 
   @Test

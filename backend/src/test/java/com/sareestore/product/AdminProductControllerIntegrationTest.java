@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -84,6 +85,7 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
             "From Kanchipuram",
             "isFeatured",
             true));
+    body.put("blouseLengthMeters", 0.8);
 
     UUID id = idIn(post(PRODUCTS, body).andExpect(status().isCreated()));
 
@@ -97,6 +99,7 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
             jsonPath("$.occasionIds", containsInAnyOrder(wedding.toString(), festive.toString())))
         .andExpect(jsonPath("$.lengthMeters").value(6.2))
         .andExpect(jsonPath("$.hasBlousePiece").value(true))
+        .andExpect(jsonPath("$.blouseLengthMeters").value(0.8))
         .andExpect(jsonPath("$.internalNotes").value("From Kanchipuram"))
         .andExpect(jsonPath("$.isFeatured").value(true));
   }
@@ -117,6 +120,16 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
         .andExpect(jsonPath("$.errors[*].field", contains(field)));
   }
 
+  @ParameterizedTest
+  @ValueSource(doubles = {0, 0.855, 100})
+  void create_withABlousePieceAndAnInvalidLengthOfIt_isInvalid(double length) throws Exception {
+    Map<String, Object> details = with(productBody("Temple"), "hasBlousePiece", true);
+
+    post(PRODUCTS, with(details, "blouseLengthMeters", length))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[*].field", contains("blouseLengthMeters")));
+  }
+
   static Stream<Arguments> invalidFields() {
     return Stream.of(
         Arguments.of("name", " "),
@@ -126,9 +139,22 @@ class AdminProductControllerIntegrationTest extends AbstractCatalogueApiTest {
         Arguments.of("lengthMeters", 0),
         Arguments.of("lengthMeters", 6.255),
         Arguments.of("lengthMeters", 100),
+        // Without a blouse piece, no length is valid.
+        Arguments.of("blouseLengthMeters", 0.8),
         Arguments.of("occasionIds", null),
         Arguments.of("hasBlousePiece", null),
         Arguments.of("isFeatured", null));
+  }
+
+  @Test
+  void update_thatRemovesTheBlousePieceButKeepsItsLength_isInvalid() throws Exception {
+    Map<String, Object> details = with(productBody("Temple"), "hasBlousePiece", true);
+    UUID id = idIn(post(PRODUCTS, with(details, "blouseLengthMeters", 0.8)));
+    Map<String, Object> edit = with(productBody("SR-0001", "Temple", 0), "blouseLengthMeters", 0.8);
+
+    put(PRODUCTS + "/" + id, edit)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.errors[*].field", contains("blouseLengthMeters")));
   }
 
   @ParameterizedTest

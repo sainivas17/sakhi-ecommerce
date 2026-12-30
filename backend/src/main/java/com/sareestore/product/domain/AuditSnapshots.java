@@ -27,6 +27,7 @@ final class AuditSnapshots {
     values.put("occasionIds", product.occasionIds().stream().map(UUID::toString).sorted().toList());
     putText(values, "lengthMeters", product.lengthMeters());
     values.put("hasBlousePiece", product.hasBlousePiece());
+    putText(values, "blouseLengthMeters", product.blouseLengthMeters());
     putText(values, "careId", product.careId());
     putText(values, "internalNotes", product.internalNotes());
     values.put("isFeatured", product.isFeatured());
@@ -39,10 +40,18 @@ final class AuditSnapshots {
     values.put("productId", variant.product().id().toString());
     values.put("code", variant.code());
     values.put("colourKey", variant.colourKey());
-    values.put("colourIds", ids(variant.colourIds()));
+    values.put("colours", variant.colours().stream().map(AuditSnapshots::of).toList());
     values.putAll(of(variant.pricing()));
     values.put("isActive", variant.isActive());
     values.put("sortOrder", variant.sortOrder());
+    return values;
+  }
+
+  private static Map<String, Object> of(VariantColour colour) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    values.put("termId", colour.termId().toString());
+    putText(values, "part", colour.part());
+    putText(values, "shadeHex", colour.shadeHex());
     return values;
   }
 
@@ -99,6 +108,7 @@ final class AuditSnapshots {
     values.put("variantId", image.variantId().toString());
     values.put("storageKey", image.storageKey());
     values.put("altText", image.altText());
+    putText(values, "label", image.label());
     values.put("isPrimary", image.primary());
     return values;
   }

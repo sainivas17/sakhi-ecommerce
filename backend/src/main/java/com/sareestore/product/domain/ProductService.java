@@ -80,6 +80,7 @@ public class ProductService {
   /** Adds a draft with a generated code and no variants yet. */
   @Transactional
   public ProductWithVariants create(UUID adminUserId, ProductDetails details) {
+    details.requireValid();
     termChoices.requireValid(details, Set.of());
     Product product = productRepository.save(new Product(nextFreeCode(), details));
     catalogueWrites.flush();
@@ -103,6 +104,7 @@ public class ProductService {
     if (product.version() != version) {
       throw new StaleVersionException();
     }
+    details.requireValid();
     termChoices.requireValid(details, TermChoices.usedBy(product));
     Map<String, Object> before = AuditSnapshots.of(product);
     boolean codeChanges = !code.equals(product.code());

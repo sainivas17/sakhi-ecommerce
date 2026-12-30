@@ -193,7 +193,7 @@ public class AdminProductController {
         variantService.add(
             AdminTokens.adminUserId(accessToken),
             id,
-            request.colourIds(),
+            VariantColourRequest.toColours(request.colours()),
             request.toPricing(),
             request.initialQuantity());
     return ResponseEntity.created(URI.create(AdminVariantController.PATH + "/" + variant.id()))

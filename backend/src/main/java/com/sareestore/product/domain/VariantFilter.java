@@ -67,7 +67,7 @@ record VariantFilter(
       AbstractQuery<?> query,
       CriteriaBuilder builder) {
     Subquery<Integer> colours = query.subquery(Integer.class);
-    Path<UUID> colourId = colours.correlate(variant).join("colourIds");
+    Path<UUID> colourId = colours.correlate(variant).join("colours").get("termId");
     return builder.exists(colours.select(builder.literal(1)).where(colourId.in(colourIds)));
   }
 

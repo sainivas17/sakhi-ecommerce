@@ -36,8 +36,7 @@ public class ProductVariant extends BaseEntity {
   @CollectionTable(name = "product_variant_colour", joinColumns = @JoinColumn(name = "variant_id"))
   @OrderColumn(name = "position")
   @ListIndexBase(1)
-  @Column(name = "term_id")
-  private List<UUID> colourIds;
+  private List<VariantColour> colours;
 
   private String colourKey;
 
@@ -67,7 +66,7 @@ public class ProductVariant extends BaseEntity {
   public ProductVariant(
       Product product, VariantColours colours, VariantPricing pricing, int sortOrder) {
     this.product = product;
-    this.colourIds = new ArrayList<>(colours.termIds());
+    this.colours = new ArrayList<>(colours.colours());
     this.colourKey = colours.key();
     this.code = codeFor(product.code(), colourKey);
     this.pricing = pricing;
@@ -82,22 +81,26 @@ public class ProductVariant extends BaseEntity {
   }
 
   /**
-   * Also changes the key and code, which are made from the colours.
+   * Also changes the key and code, which are made from the list colours. Parts and shades are in
+   * neither, so those can always change.
    *
-   * @throws FixedAfterPublishException if the colours differ and the product was ever published
+   * @throws FixedAfterPublishException if the list colours or their order differ and the product
+   *     was ever published
    */
-  void changeColours(VariantColours colours) {
-    if (colours.termIds().equals(colourIds)) {
+  void changeColours(VariantColours newColours) {
+    if (newColours.colours().equals(colours)) {
       return;
     }
-    if (product.wasPublished()) {
-      throw FixedAfterPublishException.variantColours();
+    if (!newColours.termIds().equals(colourIds())) {
+      if (product.wasPublished()) {
+        throw FixedAfterPublishException.variantColours();
+      }
+      colourKey = newColours.key();
+      code = codeFor(product.code(), colourKey);
     }
     // A new list, not an edited one: the old rows are then deleted before the new ones are
-    // inserted, so swapping two colours never breaks a unique rule halfway.
-    colourIds = new ArrayList<>(colours.termIds());
-    colourKey = colours.key();
-    code = codeFor(product.code(), colourKey);
+    // inserted, so swapping two colours or their parts never breaks a unique rule halfway.
+    colours = new ArrayList<>(newColours.colours());
   }
 
   /** Called when the product gets another code, which only happens before the first publish. */
@@ -158,8 +161,13 @@ public class ProductVariant extends BaseEntity {
     return product;
   }
 
+  public List<VariantColour> colours() {
+    return List.copyOf(colours);
+  }
+
+  /** The list colours, in order. One that is both body and border is in it twice. */
   public List<UUID> colourIds() {
-    return List.copyOf(colourIds);
+    return colours.stream().map(VariantColour::termId).toList();
   }
 
   public String colourKey() {

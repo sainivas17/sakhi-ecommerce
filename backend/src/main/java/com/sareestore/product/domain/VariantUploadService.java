@@ -2,6 +2,7 @@ package com.sareestore.product.domain;
 
 import com.sareestore.common.error.InvalidFieldException;
 import com.sareestore.media.domain.ImageDetails;
+import com.sareestore.media.domain.ImageLabel;
 import com.sareestore.media.domain.PendingUploadKey;
 import com.sareestore.media.domain.PreparedUpload;
 import com.sareestore.media.domain.StoredFile;
@@ -40,7 +41,8 @@ public class VariantUploadService {
    *
    * @throws InvalidFieldException if there is no such upload, or it is not a photo we accept
    */
-  public SavedImage confirm(UUID adminUserId, UUID variantId, String storageKey, String altText) {
+  public SavedImage confirm(
+      UUID adminUserId, UUID variantId, String storageKey, String altText, ImageLabel label) {
     PendingUploadKey key = PendingUploadKey.parse(storageKey, variantId);
     Optional<ImageDetails> saved = variantImageService.findSaved(variantId, key.finalKey());
     if (saved.isPresent()) {
@@ -48,7 +50,8 @@ public class VariantUploadService {
     }
     try {
       variantImageService.requireRoom(variantId);
-      SavedImage added = add(adminUserId, variantId, uploadService.accept(key), altText.strip());
+      SavedImage added =
+          add(adminUserId, variantId, uploadService.accept(key), altText.strip(), label);
       uploadService.forget(key);
       return added;
     } catch (UploadNotFoundException | TooManyImagesException exception) {
@@ -60,10 +63,11 @@ public class VariantUploadService {
     }
   }
 
-  private SavedImage add(UUID adminUserId, UUID variantId, StoredFile file, String altText) {
+  private SavedImage add(
+      UUID adminUserId, UUID variantId, StoredFile file, String altText, ImageLabel label) {
     boolean finished = false;
     try {
-      SavedImage added = variantImageService.add(adminUserId, variantId, file, altText);
+      SavedImage added = variantImageService.add(adminUserId, variantId, file, altText, label);
       finished = true;
       return added;
     } finally {

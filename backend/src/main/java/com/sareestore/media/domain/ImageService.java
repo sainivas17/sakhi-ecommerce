@@ -80,11 +80,11 @@ public class ImageService {
 
   /** Adds an image after the others. The first one of a variant is its primary image. */
   @Transactional(propagation = Propagation.MANDATORY)
-  public ImageDetails add(UUID variantId, StoredFile file, String altText) {
+  public ImageDetails add(UUID variantId, StoredFile file, String altText, ImageLabel label) {
     requireRoom(variantId);
     List<ProductImage> others = imagesOf(variantId);
     int position = others.stream().mapToInt(ProductImage::sortOrder).max().orElse(0) + 1;
-    ProductImage image = new ProductImage(variantId, file, altText, position);
+    ProductImage image = new ProductImage(variantId, file, altText, label, position);
     if (others.isEmpty()) {
       image.makePrimary();
     }
@@ -104,6 +104,12 @@ public class ImageService {
   @Transactional(propagation = Propagation.MANDATORY)
   public void describe(UUID variantId, UUID imageId, String altText) {
     find(imagesOf(variantId), imageId).describe(altText);
+  }
+
+  /** Null removes the label. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void relabel(UUID variantId, UUID imageId, ImageLabel label) {
+    find(imagesOf(variantId), imageId).relabel(label);
   }
 
   /** Makes an image the primary one, in place of the one that was. */
@@ -181,7 +187,11 @@ public class ImageService {
   private Photo toPhoto(ProductImage image) {
     StoredFile file = image.file();
     return new Photo(
-        imageProperties.urlOf(file.storageKey()), file.width(), file.height(), image.altText());
+        imageProperties.urlOf(file.storageKey()),
+        file.width(),
+        file.height(),
+        image.altText(),
+        image.label());
   }
 
   private ImageDetails toDetails(ProductImage image) {
@@ -194,6 +204,7 @@ public class ImageService {
         file.width(),
         file.height(),
         image.altText(),
+        image.label(),
         image.isPrimary());
   }
 }

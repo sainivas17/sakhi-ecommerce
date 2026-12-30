@@ -9,6 +9,7 @@ import com.sareestore.support.AbstractIntegrationTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +45,18 @@ class OpenApiDocumentTest extends AbstractIntegrationTest {
     assertThat(committed())
         .as("packages/api-client/openapi.json is stale: run `pnpm gen:api` and commit the result")
         .isEqualTo(current);
+  }
+
+  @Test
+  void enumsThatCanBeNull_listNullAsAValue() throws Exception {
+    JsonNode schemas = document().path("components").path("schemas");
+
+    for (String schema :
+        List.of("VariantColourRequest", "VariantColourResponse", "StorefrontColour")) {
+      assertThat(schemas.path(schema).path("properties").path("part").path("enum"))
+          .as(schema)
+          .anyMatch(JsonNode::isNull);
+    }
   }
 
   private static String committed() throws IOException {

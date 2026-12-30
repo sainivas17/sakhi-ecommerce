@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sareestore.support.SamplePhotos;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,6 +49,66 @@ class ImageChangesIntegrationTest extends AbstractImageApiTest {
         .andExpect(jsonPath("$.isPrimary").value(true));
 
     assertThat(audited(imageId, "IMAGE_UPDATED", "altText")).isEqualTo("Old|New");
+  }
+
+  @Test
+  void update_changesOnlyTheLabel() throws Exception {
+    UUID variantId = addDraftVariant();
+    UUID imageId = addImage(variantId);
+
+    change(variantId, imageId, Map.of("label", "PALLU"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.label").value("PALLU"))
+        .andExpect(jsonPath("$.altText").value("Red silk saree"));
+    assertThat(audited(imageId, "IMAGE_UPDATED", "label")).isEqualTo("|PALLU");
+  }
+
+  @Test
+  void update_withoutALabel_keepsIt() throws Exception {
+    UUID variantId = addDraftVariant();
+    UUID imageId = addImage(variantId);
+    change(variantId, imageId, Map.of("label", "PALLU")).andExpect(status().isOk());
+
+    change(variantId, imageId, Map.of("altText", "New"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.label").value("PALLU"));
+  }
+
+  @Test
+  void update_withALabelOfNull_removesIt() throws Exception {
+    UUID variantId = addDraftVariant();
+    UUID imageId = addImage(variantId);
+    change(variantId, imageId, Map.of("label", "PALLU")).andExpect(status().isOk());
+
+    change(variantId, imageId, with(Map.of(), "label", null))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.label").isEmpty());
+  }
+
+  @Test
+  void confirm_withALabel_storesItAndSeveralPhotosCanShareIt() throws Exception {
+    UUID variantId = addDraftVariant();
+
+    for (int number = 0; number < 2; number++) {
+      Map<String, Object> body =
+          Map.of(
+              "storageKey", upload(variantId, SamplePhotos.jpeg(4, 3)),
+              "altText", "Pallu",
+              "label", "PALLU");
+      post(imagesOf(variantId), body)
+          .andExpect(status().isCreated())
+          .andExpect(jsonPath("$.label").value("PALLU"));
+    }
+  }
+
+  @Test
+  void update_withAnUnknownLabel_isRejected() throws Exception {
+    UUID variantId = addDraftVariant();
+    UUID imageId = addImage(variantId);
+
+    change(variantId, imageId, Map.of("label", "SLEEVE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
   }
 
   @Test

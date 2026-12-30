@@ -69,18 +69,18 @@ class ProductListIntegrationTest extends AbstractStorefrontTest {
                       "availability": "AVAILABLE",
                       "variants": [
                         {"id": "%s", "colourKey": "red_gold", "availability": "AVAILABLE",
-                         "colours": [{"slug": "red", "name": "Red", "hex": "#B3202A"},
-                                     {"slug": "gold", "name": "Gold", "hex": "#B3202A"}]},
+                         "colours": [{"slug": "red", "name": "Red", "hex": "#B3202A", "part": null},
+                                     {"slug": "gold", "name": "Gold", "hex": "#B3202A", "part": null}]},
                         {"id": "%s", "colourKey": "blue", "availability": "RESERVED",
-                         "colours": [{"slug": "blue", "name": "Blue", "hex": "#B3202A"}]}],
+                         "colours": [{"slug": "blue", "name": "Blue", "hex": "#B3202A", "part": null}]}],
                       "displayVariant": {
                         "id": "%s", "colourKey": "red_gold",
-                        "colours": [{"slug": "red", "name": "Red", "hex": "#B3202A"},
-                                    {"slug": "gold", "name": "Gold", "hex": "#B3202A"}],
+                        "colours": [{"slug": "red", "name": "Red", "hex": "#B3202A", "part": null},
+                                    {"slug": "gold", "name": "Gold", "hex": "#B3202A", "part": null}],
                         "mrpPaise": 300000, "effectivePricePaise": 200000, "discountPercent": 33,
                         "saleLabel": "Festive offer",
                         "primaryImage": {"url": "%s", "width": 1,
-                                         "height": 1, "alt": "Saree"}}}]}
+                                         "height": 1, "alt": "Saree", "label": null}}}]}
                     """
                         .formatted(productId, onSale, held, onSale, photoUrl(onSale)),
                     JsonCompareMode.STRICT));

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sareestore.media.domain.ImageDetails;
+import com.sareestore.media.domain.ImageLabel;
 import com.sareestore.media.domain.PendingUploadKey;
 import com.sareestore.media.domain.StoredFile;
 import com.sareestore.media.domain.UploadNotFoundException;
@@ -25,7 +26,7 @@ class VariantUploadServiceTest {
   private static final PendingUploadKey KEY = new PendingUploadKey(VARIANT, UUID.randomUUID());
   private static final StoredFile FILE = new StoredFile(KEY.finalKey(), 3, 4, 5, "image/png");
   private static final ImageDetails SAVED =
-      new ImageDetails(UUID.randomUUID(), VARIANT, KEY.finalKey(), "url", 3, 4, "Red", true);
+      new ImageDetails(UUID.randomUUID(), VARIANT, KEY.finalKey(), "url", 3, 4, "Red", null, true);
 
   private final VariantImageService variantImageService = mock();
   private final UploadService uploadService = mock();
@@ -36,7 +37,7 @@ class VariantUploadServiceTest {
   void confirm_whenSavingFails_removesTheStoredFile() {
     when(variantImageService.findSaved(VARIANT, KEY.finalKey())).thenReturn(Optional.empty());
     when(uploadService.accept(KEY)).thenReturn(FILE);
-    when(variantImageService.add(ADMIN, VARIANT, FILE, "Red"))
+    when(variantImageService.add(ADMIN, VARIANT, FILE, "Red", ImageLabel.PALLU))
         .thenThrow(new VariantNotFoundException());
 
     assertThatThrownBy(this::confirm).isInstanceOf(VariantNotFoundException.class);
@@ -51,7 +52,7 @@ class VariantUploadServiceTest {
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(SAVED));
     when(uploadService.accept(KEY)).thenReturn(FILE);
-    when(variantImageService.add(ADMIN, VARIANT, FILE, "Red"))
+    when(variantImageService.add(ADMIN, VARIANT, FILE, "Red", ImageLabel.PALLU))
         .thenThrow(new VariantNotFoundException());
 
     assertThatThrownBy(this::confirm).isInstanceOf(VariantNotFoundException.class);
@@ -70,6 +71,6 @@ class VariantUploadServiceTest {
   }
 
   private SavedImage confirm() {
-    return service.confirm(ADMIN, VARIANT, KEY.value(), " Red ");
+    return service.confirm(ADMIN, VARIANT, KEY.value(), " Red ", ImageLabel.PALLU);
   }
 }

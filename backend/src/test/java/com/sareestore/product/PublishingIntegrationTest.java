@@ -95,6 +95,13 @@ class PublishingIntegrationTest extends AbstractCatalogueApiTest {
   }
 
   @Test
+  void publish_whenThePhotoHasNoLabel_isAccepted() throws Exception {
+    change("publish")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.variants[0].images[0].label").isEmpty());
+  }
+
+  @Test
   void publish_whenOnlyATurnedOffVariantHasNoPhoto_isAccepted() throws Exception {
     UUID blue = addVariant(productId, colour("blue"));
     put(VARIANTS + "/" + blue, with(variantEdit(100_000, 0), "isActive", false));
@@ -135,7 +142,7 @@ class PublishingIntegrationTest extends AbstractCatalogueApiTest {
     updateProduct("NEW-1", category).andExpect(status().isConflict());
     put(
             VARIANTS + "/" + variantId,
-            with(variantEdit(100_000, 0), "colourIds", List.of(colour("blue"))))
+            with(variantEdit(100_000, 0), "colours", plain(List.of(colour("blue")))))
         .andExpect(status().isConflict());
   }
 

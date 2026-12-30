@@ -22,6 +22,10 @@ public record CreateProductRequest(
     @Positive @Digits(integer = Product.LENGTH_WHOLE_DIGITS, fraction = Product.LENGTH_DECIMALS)
         BigDecimal lengthMeters,
     @NotNull Boolean hasBlousePiece,
+    @Schema(description = "Only with a blouse piece")
+        @Positive
+        @Digits(integer = Product.LENGTH_WHOLE_DIGITS, fraction = Product.LENGTH_DECIMALS)
+        BigDecimal blouseLengthMeters,
     @Schema(description = "A term of type CARE") UUID careId,
     @Schema(description = "Never shown to shoppers") @Size(max = Product.MAX_TEXT_LENGTH)
         String internalNotes,
@@ -36,6 +40,7 @@ public record CreateProductRequest(
         occasionIds,
         lengthMeters,
         hasBlousePiece,
+        blouseLengthMeters,
         careId,
         internalNotes,
         isFeatured);

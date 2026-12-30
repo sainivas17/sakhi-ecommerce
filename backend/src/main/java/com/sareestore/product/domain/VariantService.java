@@ -58,12 +58,12 @@ public class VariantService {
   public ProductVariant add(
       UUID adminUserId,
       UUID productId,
-      List<UUID> colourIds,
+      List<VariantColour> chosenColours,
       VariantPricing pricing,
       int initialQuantity) {
     ProductWithVariants current = productLocks.lock(productId);
     requireValidPricing(pricing, current);
-    VariantColours colours = termChoices.colours(colourIds, Set.of());
+    VariantColours colours = termChoices.colours(chosenColours, Set.of());
     requireNewColours(colours, current.variants());
     requireFreeCode(ProductVariant.codeFor(current.product().code(), colours.key()));
     ProductVariant variant =
@@ -85,7 +85,8 @@ public class VariantService {
   }
 
   /**
-   * Changes the price, whether it is active and, until the first publish, the colours. Never stock.
+   * Changes the price, whether it is active, the parts and shades and, until the first publish, the
+   * colours. Never stock.
    *
    * @throws StaleVersionException if the variant changed since the admin loaded it
    * @throws FixedAfterPublishException if the colours change after the first publish
@@ -101,7 +102,7 @@ public class VariantService {
     }
     requireValidPricing(edit.pricing(), current);
     Map<String, Object> before = AuditSnapshots.of(variant);
-    edit.colourIds().ifPresent(colourIds -> changeColours(variant, colourIds, current));
+    edit.colours().ifPresent(chosenColours -> changeColours(variant, chosenColours, current));
     variant.changePricing(edit.pricing());
     if (edit.active()) {
       variant.activate();
@@ -200,8 +201,8 @@ public class VariantService {
   }
 
   private void changeColours(
-      ProductVariant variant, List<UUID> colourIds, ProductWithVariants current) {
-    VariantColours colours = termChoices.colours(colourIds, Set.copyOf(variant.colourIds()));
+      ProductVariant variant, List<VariantColour> chosenColours, ProductWithVariants current) {
+    VariantColours colours = termChoices.colours(chosenColours, Set.copyOf(variant.colourIds()));
     requireNewColours(colours, current.without(variant).variants());
     String newCode = ProductVariant.codeFor(current.product().code(), colours.key());
     if (!newCode.equals(variant.code())) {

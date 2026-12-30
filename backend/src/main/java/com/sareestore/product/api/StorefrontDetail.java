@@ -46,6 +46,10 @@ public record StorefrontDetail(
         BigDecimal lengthMeters,
     @Schema(requiredMode = RequiredMode.REQUIRED) boolean hasBlousePiece,
     @Schema(
+            types = {"number", "null"},
+            requiredMode = RequiredMode.REQUIRED)
+        BigDecimal blouseLengthMeters,
+    @Schema(
             types = {"string", "null"},
             requiredMode = RequiredMode.REQUIRED)
         String careInstructions,
@@ -77,6 +81,7 @@ public record StorefrontDetail(
         StorefrontSummary.DisplayVariant.from(saree),
         product.lengthMeters(),
         product.hasBlousePiece(),
+        product.blouseLengthMeters(),
         care == null ? null : care.name(),
         product.publishedAt());
   }
